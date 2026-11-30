@@ -122,6 +122,8 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="imgs\lega\adc\40px-Yun_Tal_Wildarrows_item.png" />
+    <None Include="Resources\40px-Void_Staff_item.jpg" />
+    <None Include="Resources\swiftys.jpg" />
     <None Include="Resources\mercs.jpg" />
     <None Include="Resources\40px-Yun_Tal_Wildarrows_item.png" />
     <None Include="imgs\proba2.jpg" />
