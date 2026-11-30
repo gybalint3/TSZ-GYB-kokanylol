@@ -63,6 +63,26 @@ namespace TSZ_GYB_kokanylol.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
+        internal static System.Drawing.Bitmap _40px_Yun_Tal_Wildarrows_item {
+            get {
+                object obj = ResourceManager.GetObject("40px-Yun_Tal_Wildarrows_item", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        internal static System.Drawing.Bitmap mercs {
+            get {
+                object obj = ResourceManager.GetObject("mercs", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
         internal static System.Drawing.Bitmap proba2 {
             get {
                 object obj = ResourceManager.GetObject("proba2", resourceCulture);
