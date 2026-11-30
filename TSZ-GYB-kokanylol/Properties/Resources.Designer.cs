@@ -66,6 +66,9 @@ namespace TSZ_GYB_kokanylol.Properties {
         internal static System.Drawing.Bitmap hatterjó {
             get {
                 object obj = ResourceManager.GetObject("hatterjó", resourceCulture);
+        internal static System.Drawing.Bitmap _40px_Yun_Tal_Wildarrows_item {
+            get {
+                object obj = ResourceManager.GetObject("40px-Yun_Tal_Wildarrows_item", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }
@@ -76,6 +79,9 @@ namespace TSZ_GYB_kokanylol.Properties {
         internal static System.Drawing.Bitmap lol_logo {
             get {
                 object obj = ResourceManager.GetObject("lol logo", resourceCulture);
+        internal static System.Drawing.Bitmap mercs {
+            get {
+                object obj = ResourceManager.GetObject("mercs", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }

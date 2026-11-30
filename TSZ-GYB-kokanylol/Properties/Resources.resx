@@ -124,10 +124,16 @@
   <data name="proba21" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\imgs\proba2.jpg;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
+  <data name="40px-Yun_Tal_Wildarrows_item" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\40px-Yun_Tal_Wildarrows_item.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
   <data name="proba2" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\proba2.jpg;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
   <data name="lol logo" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\lol logo.png;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
+  </data>
+  <data name="mercs" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\Resources\mercs.jpg;System.Drawing.Bitmap, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a</value>
   </data>
 </root>
