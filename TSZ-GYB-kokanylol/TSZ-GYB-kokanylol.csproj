@@ -121,6 +121,17 @@
     <None Include="App.config" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="imgs\abilty_placeholders\passive.jpg" />
+    <Content Include="imgs\abilty_placeholders\rank_0.jpg" />
+    <Content Include="imgs\abilty_placeholders\rank_1.jpg" />
+    <Content Include="imgs\abilty_placeholders\rank_2.jpg" />
+    <Content Include="imgs\abilty_placeholders\rank_3.jpg" />
+    <Content Include="imgs\abilty_placeholders\rank_4.jpg" />
+    <Content Include="imgs\abilty_placeholders\rank_5.jpg" />
+    <Content Include="imgs\abilty_placeholders\ult_rank_0.jpg" />
+    <Content Include="imgs\abilty_placeholders\ult_rank_1.jpg" />
+    <Content Include="imgs\abilty_placeholders\ult_rank_2.jpg" />
+    <Content Include="imgs\abilty_placeholders\ult_rank_3.jpg" />
     <Content Include="imgs\lega\adc\40px-Yun_Tal_Wildarrows_item.png" />
     <None Include="Resources\40px-Void_Staff_item.jpg" />
     <None Include="Resources\swiftys.jpg" />
