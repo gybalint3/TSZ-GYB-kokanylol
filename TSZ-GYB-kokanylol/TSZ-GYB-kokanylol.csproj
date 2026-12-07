@@ -58,6 +58,7 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <EmbeddedResource Include="Form1.resx">
       <DependentUpon>Form1.cs</DependentUpon>
+      <SubType>Designer</SubType>
     </EmbeddedResource>
     <EmbeddedResource Include="Properties\Resources.resx">
       <Generator>ResXFileCodeGenerator</Generator>
@@ -132,7 +133,23 @@
     <Content Include="imgs\abilty_placeholders\ult_rank_1.jpg" />
     <Content Include="imgs\abilty_placeholders\ult_rank_2.jpg" />
     <Content Include="imgs\abilty_placeholders\ult_rank_3.jpg" />
+    <Content Include="imgs\champelk\42px-Aatrox_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Ahri_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Alistar_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Ambessa_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Annie_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Aphelios_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Ashe_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Blitzcrank_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Briar_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Cho%27Gath_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Dr._Mundo_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Elise_OriginalSquare.jpg" />
+    <Content Include="imgs\champelk\42px-Gangplank_OriginalSquare.jpg" />
     <Content Include="imgs\lega\adc\40px-Yun_Tal_Wildarrows_item.png" />
+    <None Include="Resources\42px-Aatrox_OriginalSquare1.jpg" />
+    <None Include="Resources\42px-Aatrox_OriginalSquare.jpg" />
+    <None Include="Resources\aram_bg.jpg" />
     <None Include="Resources\40px-Void_Staff_item.jpg" />
     <None Include="Resources\swiftys.jpg" />
     <None Include="Resources\mercs.jpg" />

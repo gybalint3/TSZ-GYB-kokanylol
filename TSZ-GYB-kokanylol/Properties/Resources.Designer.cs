@@ -83,6 +83,36 @@ namespace TSZ_GYB_kokanylol.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
+        internal static System.Drawing.Bitmap _42px_Aatrox_OriginalSquare {
+            get {
+                object obj = ResourceManager.GetObject("42px-Aatrox_OriginalSquare", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        internal static System.Drawing.Bitmap _42px_Aatrox_OriginalSquare1 {
+            get {
+                object obj = ResourceManager.GetObject("42px-Aatrox_OriginalSquare1", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
+        internal static System.Drawing.Bitmap aram_bg {
+            get {
+                object obj = ResourceManager.GetObject("aram_bg", resourceCulture);
+                return ((System.Drawing.Bitmap)(obj));
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Bitmap.
+        /// </summary>
         internal static System.Drawing.Bitmap hatterjó {
             get {
                 object obj = ResourceManager.GetObject("hatterjó", resourceCulture);
