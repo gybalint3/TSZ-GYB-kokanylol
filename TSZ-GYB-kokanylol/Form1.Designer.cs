@@ -35,15 +35,18 @@
             this.button_champ = new System.Windows.Forms.Button();
             this.button_jatekosadatok = new System.Windows.Forms.Button();
             this.panel2 = new System.Windows.Forms.Panel();
+            this.labelHP = new System.Windows.Forms.Label();
+            this.labelKillek = new System.Windows.Forms.Label();
+            this.labelSzint = new System.Windows.Forms.Label();
+            this.labelChampNev = new System.Windows.Forms.Label();
+            this.labelPlayer = new System.Windows.Forms.Label();
             this.pictureBox1 = new System.Windows.Forms.PictureBox();
             this.label1 = new System.Windows.Forms.Label();
             this.comboBox1 = new System.Windows.Forms.ComboBox();
-            this.labelChamp = new System.Windows.Forms.Label();
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.pictureBox1)).BeginInit();
             this.SuspendLayout();
-            this.Load += new System.EventHandler(this.Form1_Load);
             // 
             // panel1
             // 
@@ -122,7 +125,11 @@
             // panel2
             // 
             this.panel2.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(28)))), ((int)(((byte)(34)))), ((int)(((byte)(48)))));
-            this.panel2.Controls.Add(this.labelChamp);
+            this.panel2.Controls.Add(this.labelHP);
+            this.panel2.Controls.Add(this.labelKillek);
+            this.panel2.Controls.Add(this.labelSzint);
+            this.panel2.Controls.Add(this.labelChampNev);
+            this.panel2.Controls.Add(this.labelPlayer);
             this.panel2.Controls.Add(this.pictureBox1);
             this.panel2.Controls.Add(this.label1);
             this.panel2.Controls.Add(this.comboBox1);
@@ -130,6 +137,67 @@
             this.panel2.Name = "panel2";
             this.panel2.Size = new System.Drawing.Size(835, 522);
             this.panel2.TabIndex = 1;
+            // 
+            // labelHP
+            // 
+            this.labelHP.AutoSize = true;
+            this.labelHP.BackColor = System.Drawing.Color.Transparent;
+            this.labelHP.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(238)));
+            this.labelHP.ForeColor = System.Drawing.Color.Red;
+            this.labelHP.Location = new System.Drawing.Point(414, 315);
+            this.labelHP.Name = "labelHP";
+            this.labelHP.Size = new System.Drawing.Size(36, 24);
+            this.labelHP.TabIndex = 3;
+            this.labelHP.Text = "HP";
+            // 
+            // labelKillek
+            // 
+            this.labelKillek.AutoSize = true;
+            this.labelKillek.BackColor = System.Drawing.Color.Transparent;
+            this.labelKillek.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(238)));
+            this.labelKillek.ForeColor = System.Drawing.Color.Red;
+            this.labelKillek.Location = new System.Drawing.Point(414, 283);
+            this.labelKillek.Name = "labelKillek";
+            this.labelKillek.Size = new System.Drawing.Size(43, 24);
+            this.labelKillek.TabIndex = 3;
+            this.labelKillek.Text = "Kills";
+            // 
+            // labelSzint
+            // 
+            this.labelSzint.AutoSize = true;
+            this.labelSzint.BackColor = System.Drawing.Color.Transparent;
+            this.labelSzint.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(238)));
+            this.labelSzint.ForeColor = System.Drawing.Color.Red;
+            this.labelSzint.Location = new System.Drawing.Point(414, 259);
+            this.labelSzint.Name = "labelSzint";
+            this.labelSzint.RightToLeft = System.Windows.Forms.RightToLeft.No;
+            this.labelSzint.Size = new System.Drawing.Size(50, 24);
+            this.labelSzint.TabIndex = 3;
+            this.labelSzint.Text = "Szint";
+            // 
+            // labelChampNev
+            // 
+            this.labelChampNev.AutoSize = true;
+            this.labelChampNev.BackColor = System.Drawing.Color.Transparent;
+            this.labelChampNev.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(238)));
+            this.labelChampNev.ForeColor = System.Drawing.Color.Red;
+            this.labelChampNev.Location = new System.Drawing.Point(414, 235);
+            this.labelChampNev.Name = "labelChampNev";
+            this.labelChampNev.Size = new System.Drawing.Size(105, 24);
+            this.labelChampNev.TabIndex = 3;
+            this.labelChampNev.Text = "ChampNev";
+            // 
+            // labelPlayer
+            // 
+            this.labelPlayer.AutoSize = true;
+            this.labelPlayer.BackColor = System.Drawing.Color.Transparent;
+            this.labelPlayer.Font = new System.Drawing.Font("Microsoft Sans Serif", 15.75F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(238)));
+            this.labelPlayer.ForeColor = System.Drawing.Color.Cyan;
+            this.labelPlayer.Location = new System.Drawing.Point(231, 72);
+            this.labelPlayer.Name = "labelPlayer";
+            this.labelPlayer.Size = new System.Drawing.Size(79, 25);
+            this.labelPlayer.TabIndex = 3;
+            this.labelPlayer.Text = "Player";
             // 
             // pictureBox1
             // 
@@ -157,21 +225,10 @@
             // 
             this.comboBox1.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(238)));
             this.comboBox1.FormattingEnabled = true;
-            this.comboBox1.Location = new System.Drawing.Point(159, 17);
+            this.comboBox1.Location = new System.Drawing.Point(155, 16);
             this.comboBox1.Name = "comboBox1";
             this.comboBox1.Size = new System.Drawing.Size(169, 24);
             this.comboBox1.TabIndex = 0;
-            // 
-            // labelChamp
-            // 
-            this.labelChamp.AutoSize = true;
-            this.labelChamp.BackColor = System.Drawing.Color.Transparent;
-            this.labelChamp.ForeColor = System.Drawing.Color.Red;
-            this.labelChamp.Location = new System.Drawing.Point(40, 174);
-            this.labelChamp.Name = "labelChamp";
-            this.labelChamp.Size = new System.Drawing.Size(35, 13);
-            this.labelChamp.TabIndex = 3;
-            this.labelChamp.Text = "label2";
             // 
             // Form1
             // 
@@ -184,6 +241,7 @@
             this.Controls.Add(this.panel1);
             this.Name = "Form1";
             this.Text = "Form1";
+            this.Load += new System.EventHandler(this.Form1_Load);
             this.panel1.ResumeLayout(false);
             this.panel2.ResumeLayout(false);
             this.panel2.PerformLayout();
@@ -204,7 +262,11 @@
         private System.Windows.Forms.PictureBox pictureBox1;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.ComboBox comboBox1;
-        private System.Windows.Forms.Label labelChamp;
+        private System.Windows.Forms.Label labelPlayer;
+        private System.Windows.Forms.Label labelHP;
+        private System.Windows.Forms.Label labelKillek;
+        private System.Windows.Forms.Label labelSzint;
+        private System.Windows.Forms.Label labelChampNev;
     }
 }
 

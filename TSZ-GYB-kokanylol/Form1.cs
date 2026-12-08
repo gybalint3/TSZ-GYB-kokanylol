@@ -26,17 +26,21 @@ namespace TSZ_GYB_kokanylol
             "Balástyai rém",
             "Copper DIH Owl",
             "Görcs",
-            "Derem Watkins Junior"
+            "Dürüm Watkins Junior"
         };
 
         private static readonly Random rnd = new Random();
 
         private List<Player> players;
         private List<Champion> champions;
-        private List<Item> itemPool;
+        private List<Item> legendaryPool = new List<Item>();
+        private List<Item> bootsPool = new List<Item>();
+        private List<Item> starterPool = new List<Item>();
 
         // Futásidőben létrehozott vezérlők (nem kell a designerben felvenni)
         private PictureBox[] abilityBoxes = new PictureBox[4];
+        private PictureBox[] itemBoxes = new PictureBox[6];
+        private ToolTip itemTip = new ToolTip();
         private Label statsLabel;
 
         public Form1()
@@ -46,16 +50,18 @@ namespace TSZ_GYB_kokanylol
             string imagePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "imgs", "lolhattér próba.webp");
             if (File.Exists(imagePath))
             {
-                this.BackgroundImage = Image.FromFile(imagePath);
+                // a GDI+ nem tud webp-t olvasni, ezért védjük, hogy ne dobjon hibát
+                try { this.BackgroundImage = Image.FromFile(imagePath); }
+                catch (Exception) { }
             }
 
             // Adatok betöltése / generálása
             champions = LoadChampions();
-            itemPool = CreateItemPool();
+            LoadItemPools();
 
             if (champions.Count < 5)
             {
-                MessageBox.Show("Legalább 5 champion kép kell az imgs\\champelk mappába!",
+                MessageBox.Show("Legalább 5 champion kép kell a champelk mappába!\n\nKeresés innen indult: " + AppDomain.CurrentDomain.BaseDirectory,
                                 "Hiba", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 champions = new List<Champion>();
                 players = new List<Player>();
@@ -71,6 +77,11 @@ namespace TSZ_GYB_kokanylol
             // Dropdown feltöltése a tömbből (InitializeComponent UTÁN)
             comboBox1.Items.AddRange(playernames);
             comboBox1.DropDownStyle = ComboBoxStyle.DropDownList;
+
+            // a designerben nincs bekötve az esemény, ezért itt kötjük be (kétszeres bekötés ellen előbb levesszük)
+            comboBox1.SelectedIndexChanged -= comboBox1_SelectedIndexChanged;
+            comboBox1.SelectedIndexChanged += comboBox1_SelectedIndexChanged;
+
             comboBox1.SelectedIndex = 0;
         }
 
@@ -84,7 +95,7 @@ namespace TSZ_GYB_kokanylol
         // ------------------------------------------------------------------
 
         // A vezérlők a panel2-ben vannak, ezért oda is tesszük az újakat
-        // (a pictureBox1 a champ ikon, a labelChamp a champ neve - mindkettő a designerben van)
+        // (a pictureBox1 a champ ikon, a label-ek a designerben vannak)
         private void BuildChampionPanel()
         {
             pictureBox1.BackgroundImageLayout = ImageLayout.Stretch;
@@ -101,8 +112,17 @@ namespace TSZ_GYB_kokanylol
                 panel2.Controls.Add(abilityBoxes[i]);
             }
 
-            labelChamp.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
-            labelChamp.ForeColor = Color.Cyan;
+            for (int i = 0; i < 6; i++)
+            {
+                itemBoxes[i] = new PictureBox
+                {
+                    Location = new Point(33 + i * 54, 300),
+                    Size = new Size(48, 48),
+                    SizeMode = PictureBoxSizeMode.StretchImage,
+                    BackColor = Color.FromArgb(40, 255, 255, 255)
+                };
+                panel2.Controls.Add(itemBoxes[i]);
+            }
 
             statsLabel = new Label
             {
@@ -119,31 +139,45 @@ namespace TSZ_GYB_kokanylol
         {
             if (comboBox1.SelectedIndex < 0) return;
 
-            label1.Text = "Kiválasztott játék: " + comboBox1.SelectedItem.ToString();
-
             if (players == null || comboBox1.SelectedIndex >= players.Count) return;
             ShowPlayer(players[comboBox1.SelectedIndex]);
         }
 
         private void ShowPlayer(Player p)
         {
-            labelChamp.Text = p.Champ.Name;
-            pictureBox1.BackgroundImage = LoadImage(p.Champ.IconPath);
+            labelPlayer.Text = "Játékos: " + p.Name;
+            labelChampNev.Text = "Champion: " + p.Champ.Name;
+            labelSzint.Text = "Szint: " + p.Level;
+            labelHP.Text = "HP: " + p.TotalHp;
+            labelKillek.Text = "Kill: " + p.Kills;
 
+            pictureBox1.BackgroundImage = LoadImage(p.Champ.IconPath);
             for (int i = 0; i < 4; i++)
                 abilityBoxes[i].Image = LoadImage(p.Champ.AbilityPaths[i]);
 
+            // ami nem kapott külön label-t: csapat, gold, itemek
             string items = p.Items.Count == 0
                 ? "-"
                 : string.Join(", ", p.Items.Select(it => it.Name));
 
             statsLabel.Text =
                 "Csapat: " + (p.Team == 0 ? "Kék" : "Piros") + Environment.NewLine +
-                "Szint: " + p.Level + Environment.NewLine +
-                "HP: " + p.TotalHp + Environment.NewLine +
                 "Gold: " + p.Gold + Environment.NewLine +
-                "Kill: " + p.Kills + Environment.NewLine +
-                "Itemek (" + p.Items.Count + "/6): " + items;
+                "Itemek (" + p.Items.Count + "/6)";
+
+            for (int i = 0; i < 6; i++)
+            {
+                if (i < p.Items.Count)
+                {
+                    itemBoxes[i].Image = LoadImage(p.Items[i].IconPath);
+                    itemTip.SetToolTip(itemBoxes[i], p.Items[i].Name + " (+" + p.Items[i].BonusHp + " HP)");
+                }
+                else
+                {
+                    itemBoxes[i].Image = null;
+                    itemTip.SetToolTip(itemBoxes[i], "");
+                }
+            }
         }
 
         private void button_kilepes_Click(object sender, EventArgs e)
@@ -179,8 +213,7 @@ namespace TSZ_GYB_kokanylol
                 };
 
                 // a gold alapján 0-6 item, komponensek nélkül
-                int itemCount = Math.Min(6, p.Gold / 170);
-                p.Items = itemPool.OrderBy(_ => rnd.Next()).Take(itemCount).ToList();
+                p.Items = GenerateItems(p.Gold);
 
                 list.Add(p);
             }
@@ -200,7 +233,110 @@ namespace TSZ_GYB_kokanylol
             }
         }
 
-        private List<Item> CreateItemPool()
+        private static bool IsImage(string f)
+        {
+            string e = Path.GetExtension(f).ToLower();
+            return e == ".jpg" || e == ".jpeg" || e == ".png" || e == ".webp";
+        }
+
+        // Az items mappa: "items" néven, vagy az imgs-ben a starteritems mappa szülője
+        private string FindItemsRoot()
+        {
+            string root = FindFolder("items");
+            if (root != null) return root;
+
+            string imgs = FindFolder("imgs");
+            if (imgs == null) return null;
+
+            string starter = Directory.GetDirectories(imgs, "starteritems", SearchOption.AllDirectories).FirstOrDefault();
+            return starter == null ? null : Directory.GetParent(starter).FullName;
+        }
+
+        // Max 1 cipő, max 1 starter (egyik sem kötelező), a többi legendary item.
+        // A darabszámot a gold adja (0-6), a cipő és a starter is beleszámít.
+        private List<Item> GenerateItems(int gold)
+        {
+            int count = Math.Min(6, gold / 150);
+            var items = new List<Item>();
+
+            if (count > 0 && starterPool.Count > 0 && rnd.Next(3) == 0)
+                items.Add(starterPool[rnd.Next(starterPool.Count)]);
+
+            if (items.Count < count && bootsPool.Count > 0 && rnd.Next(2) == 0)
+                items.Add(bootsPool[rnd.Next(bootsPool.Count)]);
+
+            int rest = count - items.Count;
+            items.AddRange(legendaryPool.OrderBy(_ => rnd.Next()).Take(rest));
+
+            return items;
+        }
+
+        // Mappaszerkezet (az items gyökér = a starteritems szülője):
+        //   starteritems\            -> starter itemek
+        //   a "boot"/"cip" nevű mappa -> cipők
+        //   a "lega" nevű mappa       -> legendary itemek (almappák: mage, tank, ...)
+        private void LoadItemPools()
+        {
+            legendaryPool.Clear(); bootsPool.Clear(); starterPool.Clear();
+
+            string root = FindItemsRoot();
+            if (root != null)
+            {
+                foreach (string dir in Directory.GetDirectories(root))
+                {
+                    string folder = Path.GetFileName(dir).ToLower();
+
+                    if (folder == "starteritems")
+                        AddItems(dir, "starter", starterPool, SearchOption.TopDirectoryOnly);
+                    else if (folder.Contains("boot") || folder.Contains("cip"))
+                        AddItems(dir, "boots", bootsPool, SearchOption.AllDirectories);
+                    else if (folder.StartsWith("lega"))
+                    {
+                        // almappánként: a mappa neve a kategória (mage, tank, ...)
+                        foreach (string sub in Directory.GetDirectories(dir))
+                            AddItems(sub, Path.GetFileName(sub).ToLower(), legendaryPool, SearchOption.AllDirectories);
+                        AddItems(dir, "legendary", legendaryPool, SearchOption.TopDirectoryOnly);
+                    }
+                }
+            }
+
+            if (legendaryPool.Count < 6)
+            {
+                legendaryPool = CreateFallbackItems();   // tartalék, ha nincs meg a mappa
+            }
+        }
+
+        private void AddItems(string dir, string category, List<Item> target, SearchOption option)
+        {
+            // ugyanazzal a névvel több formátum is lehet: jpg/png előnyben a webp-vel szemben
+            var groups = Directory.GetFiles(dir, "*", option)
+                .Where(f => IsImage(f))
+                .GroupBy(f => Path.GetDirectoryName(f) + "|" + Path.GetFileNameWithoutExtension(f));
+
+            foreach (var g in groups)
+            {
+                string file = g.FirstOrDefault(f => !f.EndsWith(".webp", StringComparison.OrdinalIgnoreCase)) ?? g.First();
+                string name = Path.GetFileNameWithoutExtension(file)
+                                  .Replace("40px-", "").Replace("_item", "").Replace("_", " ");
+
+                int hp;
+                if (category == "tank") hp = rnd.Next(350, 801);         // "kókány" hp
+                else if (category == "boots") hp = 0;
+                else if (category == "starter") hp = rnd.Next(0, 51);
+                else hp = rnd.Next(0, 251);
+
+                target.Add(new Item
+                {
+                    Name = name,
+                    Category = category,
+                    IconPath = file,
+                    Cost = rnd.Next(300, 3601),
+                    BonusHp = hp
+                });
+            }
+        }
+
+        private List<Item> CreateFallbackItems()
         {
             return new List<Item>
             {
@@ -225,17 +361,40 @@ namespace TSZ_GYB_kokanylol
         //   imgs\abilities\Aatrox_Q.png  (W, E, R ugyanígy)
         // ------------------------------------------------------------------
 
+        // Megkeresi a mappát a futtatási könyvtárban, majd felfelé a projekt mappáig
+        // (bin\Debug -> bin -> projekt), a "imgs\\név" és a "név" helyeken is
+        private string FindFolder(string name)
+        {
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 6 && !string.IsNullOrEmpty(dir); i++)
+            {
+                string a = Path.Combine(dir, "imgs", name);
+                if (Directory.Exists(a)) return a;
+
+                string b = Path.Combine(dir, name);
+                if (Directory.Exists(b)) return b;
+
+                DirectoryInfo parent = Directory.GetParent(dir);
+                dir = parent == null ? null : parent.FullName;
+            }
+            return null;
+        }
+
         private List<Champion> LoadChampions()
         {
-            string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            string iconDir = Path.Combine(baseDir, "imgs", "champelk");
-            string abilDir = Path.Combine(baseDir, "imgs", "abilities");
+            string iconDir = FindFolder("champelk");
+            string abilDir = FindFolder("abilities") ?? "";
             string[] keys = { "Q", "W", "E", "R" };
             var list = new List<Champion>();
 
-            if (!Directory.Exists(iconDir)) return list;
+            if (iconDir == null) return list;
 
-            foreach (string file in Directory.GetFiles(iconDir, "*.jpg"))
+            var files = Directory.GetFiles(iconDir)
+                .Where(f => f.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase)
+                         || f.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)
+                         || f.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
+
+            foreach (string file in files)
             {
                 // "42px-Dr._Mundo_OriginalSquare" -> "Dr._Mundo"
                 string key = Path.GetFileNameWithoutExtension(file)
@@ -256,10 +415,20 @@ namespace TSZ_GYB_kokanylol
             return list;
         }
 
-        // Image.FromFile zárolja a fájlt, ezért másolatot adunk vissza
+        // Image.FromFile zárolja a fájlt, ezért másolatot adunk vissza.
+        // A GDI+ nem tud webp-t olvasni: ha van azonos nevű png, azt használjuk.
         private Image LoadImage(string path)
         {
-            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
+            if (string.IsNullOrEmpty(path)) return null;
+
+            if (path.EndsWith(".webp", StringComparison.OrdinalIgnoreCase))
+            {
+                string png = Path.ChangeExtension(path, ".png");
+                string jpg = Path.ChangeExtension(path, ".jpg");
+                path = File.Exists(png) ? png : jpg;
+            }
+
+            if (!File.Exists(path)) return null;
 
             using (var img = Image.FromFile(path))
             {
@@ -275,6 +444,8 @@ namespace TSZ_GYB_kokanylol
     public class Item
     {
         public string Name { get; set; }
+        public string Category { get; set; }
+        public string IconPath { get; set; }
         public int Cost { get; set; }
         public int BonusHp { get; set; }
     }
