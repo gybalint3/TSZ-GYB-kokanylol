@@ -451,36 +451,75 @@ namespace TSZ_GYB_kokanylol
             return placeholderImg;
         }
 
-        // imgs\<mappa>\<név>.png/jpg  (a név szóközzel, _-lal, szóköz nélkül is jó)
-        private Image LoadNamedIcon(string folderName, string name)
+        // ---------------- Summoner spell és rúna ikonok ----------------
+
+        private static string Norm(string s)
         {
-            string dir = FindFolder(folderName);
-            if (dir == null) return null;
+            return new string(s.ToLower().Where(char.IsLetterOrDigit).ToArray());
+        }
 
-            string[] variants = { name, name.Replace(" ", "_"), name.Replace(" ", ""), name.Replace(" ", "-") };
-            string[] exts = { ".png", ".jpg", ".jpeg", ".webp" };
+        // Az összes "imgs" mappa a program mappájától felfelé a projektig
+        // (pl. bin\Debug\imgs és a projekt saját imgs mappája is)
+        private List<string> CandidateImgRoots()
+        {
+            var roots = new List<string>();
+            string dir = AppDomain.CurrentDomain.BaseDirectory;
+            for (int i = 0; i < 6 && !string.IsNullOrEmpty(dir); i++)
+            {
+                string a = Path.Combine(dir, "imgs");
+                if (Directory.Exists(a)) roots.Add(a);
 
-            foreach (string v in variants)
-                foreach (string ext in exts)
+                DirectoryInfo parent = Directory.GetParent(dir);
+                dir = parent == null ? null : parent.FullName;
+            }
+            return roots;
+        }
+
+        // Olyan mappában keres, aminek a neve tartalmazza a megadott szavak egyikét (pl. "rune" -> runes, rune, Runes...),
+        // az imgs mappában és az almappáiban. A fájlnévben elég, ha benne van a név ("52px-Aftershock_rune.jpg" <- "Aftershock").
+        private Image LoadNamedIcon(string[] folderHints, string name)
+        {
+            string key = Norm(name);
+
+            foreach (string root in CandidateImgRoots())
+            {
+                var dirs = new List<string> { root };
+                dirs.AddRange(Directory.GetDirectories(root, "*", SearchOption.AllDirectories));
+
+                foreach (string dir in dirs)
                 {
-                    string path = Path.Combine(dir, v + ext);
-                    if (File.Exists(path))
+                    string folder = Path.GetFileName(dir).ToLower();
+                    if (!folderHints.Any(h => folder.Contains(h))) continue;
+
+                    string best = null;
+                    foreach (string f in Directory.GetFiles(dir))
                     {
-                        Image img = LoadImage(path);
+                        string ext = Path.GetExtension(f).ToLower();
+                        if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") continue;
+
+                        string fn = Norm(Path.GetFileNameWithoutExtension(f));
+                        if (fn == key) { best = f; break; }                 // pontos egyezés előnyben
+                        if (best == null && fn.Contains(key)) best = f;     // vagy a név benne van a fájlnévben
+                    }
+
+                    if (best != null)
+                    {
+                        Image img = LoadImage(best);
                         if (img != null) return img;
                     }
                 }
+            }
             return null;
         }
 
         private Image GetSummonerIcon(string name)
         {
-            return LoadNamedIcon("summoners", name) ?? LoadNamedIcon("summonerspells", name) ?? GetGenericPlaceholder();
+            return LoadNamedIcon(new[] { "summoner", "spell" }, name) ?? GetGenericPlaceholder();
         }
 
         private Image GetRuneIcon(string name)
         {
-            return LoadNamedIcon("runes", name) ?? GetGenericPlaceholder();
+            return LoadNamedIcon(new[] { "rune" }, name) ?? GetGenericPlaceholder();
         }
 
         // ---------------- Fülek kezelése ----------------
@@ -1490,11 +1529,9 @@ namespace TSZ_GYB_kokanylol
                         if (y > maxY) maxY = y;
                     }
                 }
-            //a
             if (maxX < minX) return bmp;   // csupa sötét kép: nincs mit vágni
 
             return bmp.Clone(new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1), PixelFormat.Format32bppArgb);
         }
     }
 }
-
