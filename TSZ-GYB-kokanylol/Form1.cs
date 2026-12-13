@@ -1359,7 +1359,7 @@ namespace TSZ_GYB_kokanylol
                         if (y > maxY) maxY = y;
                     }
                 }
-
+            //a
             if (maxX < minX) return bmp;   // csupa sötét kép: nincs mit vágni
 
             return bmp.Clone(new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1), PixelFormat.Format32bppArgb);
