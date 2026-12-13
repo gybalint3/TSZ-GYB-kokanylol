@@ -85,6 +85,7 @@
             this.button_ranglista.TabIndex = 1;
             this.button_ranglista.Text = "Ranglista";
             this.button_ranglista.UseVisualStyleBackColor = false;
+            this.button_ranglista.Click += new System.EventHandler(this.button_ranglista_Click);
             // 
             // button_items
             // 

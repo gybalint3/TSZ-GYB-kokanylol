@@ -8,6 +8,11 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.IO;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.Net;
+using System.Text.RegularExpressions;
 
 
 namespace TSZ_GYB_kokanylol
@@ -26,7 +31,7 @@ namespace TSZ_GYB_kokanylol
             "Balástyai rém",
             "Copper DIH Owl",
             "Görcs",
-            "Dürüm Watkins Junior"
+            "Derem Watkins Junior"
         };
 
         private static readonly Random rnd = new Random();
@@ -41,6 +46,7 @@ namespace TSZ_GYB_kokanylol
         private PictureBox[] abilityBoxes = new PictureBox[4];
         private PictureBox[] itemBoxes = new PictureBox[6];
         private ToolTip itemTip = new ToolTip();
+        private Dictionary<string, Image> imgCache = new Dictionary<string, Image>();
         private Label statsLabel;
 
         public Form1()
@@ -73,6 +79,7 @@ namespace TSZ_GYB_kokanylol
             }
 
             BuildChampionPanel();
+            BuildTabs();
 
             // Dropdown feltöltése a tömbből (InitializeComponent UTÁN)
             comboBox1.Items.AddRange(playernames);
@@ -83,6 +90,8 @@ namespace TSZ_GYB_kokanylol
             comboBox1.SelectedIndexChanged += comboBox1_SelectedIndexChanged;
 
             comboBox1.SelectedIndex = 0;
+
+            ShowTab(panel2);   // induláskor a Játékos Adatok fül aktív
         }
 
         // A Form1.Designer.cs erre az eseménykezelőre hivatkozik (this.Load += ...)
@@ -104,9 +113,9 @@ namespace TSZ_GYB_kokanylol
             {
                 abilityBoxes[i] = new PictureBox
                 {
-                    Location = new Point(170 + i * 72, 54),
-                    Size = new Size(64, 64),
-                    SizeMode = PictureBoxSizeMode.StretchImage,
+                    Location = new Point(170 + i * 62, 54),
+                    Size = new Size(56, 56),
+                    SizeMode = PictureBoxSizeMode.Zoom,
                     BackColor = Color.Transparent
                 };
                 panel2.Controls.Add(abilityBoxes[i]);
@@ -153,13 +162,9 @@ namespace TSZ_GYB_kokanylol
 
             pictureBox1.BackgroundImage = LoadImage(p.Champ.IconPath);
             for (int i = 0; i < 4; i++)
-                abilityBoxes[i].Image = LoadImage(p.Champ.AbilityPaths[i]);
+                abilityBoxes[i].Image = Trimmed(LoadImage(p.Champ.AbilityPaths[i]));
 
             // ami nem kapott külön label-t: csapat, gold, itemek
-            string items = p.Items.Count == 0
-                ? "-"
-                : string.Join(", ", p.Items.Select(it => it.Name));
-
             statsLabel.Text =
                 "Csapat: " + (p.Team == 0 ? "Kék" : "Piros") + Environment.NewLine +
                 "Gold: " + p.Gold + Environment.NewLine +
@@ -170,13 +175,508 @@ namespace TSZ_GYB_kokanylol
                 if (i < p.Items.Count)
                 {
                     itemBoxes[i].Image = LoadImage(p.Items[i].IconPath);
-                    itemTip.SetToolTip(itemBoxes[i], p.Items[i].Name + " (+" + p.Items[i].BonusHp + " HP)");
+                    itemTip.SetToolTip(itemBoxes[i], p.Items[i].Name + ": " + StatFormat.Format(p.Items[i].Stats, p.Items[i].Special, ", "));
                 }
                 else
                 {
                     itemBoxes[i].Image = null;
                     itemTip.SetToolTip(itemBoxes[i], "");
                 }
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Fülek: Champion, Items, Ranglista (kódból épülnek, a designert nem érintik)
+        // Mindegyik fül tetején legördülő menü van, ugyanúgy, mint a Játékos Adatok fülön.
+        // ------------------------------------------------------------------
+
+        private Panel panelChampion, panelItems, panelRanglista;
+        private Image placeholderImg;
+
+        // Champion fül
+        private ComboBox cmbChamp;
+        private PictureBox champBigIcon;
+        private Label lblChampName, lblChampOwner, lblChampInfo;
+        private PictureBox[] champAbilityBoxes = new PictureBox[4];
+        private Label[] champAbilityLabels = new Label[4];
+        private PictureBox[] summonerBoxes = new PictureBox[2];
+        private Label[] summonerLabels = new Label[2];
+        private PictureBox runeBox;
+        private Label runeLabel;
+
+        // Items fül
+        private ComboBox cmbItems;
+        private Label lblItemSummary;
+        private PictureBox[] itemBigBoxes = new PictureBox[6];
+        private Label[] itemBigNames = new Label[6];
+        private Label[] itemBigInfo = new Label[6];
+
+        // Ranglista fül
+        private ComboBox cmbRank;
+        private ListView lvRank;
+
+        private static Color TeamColor(int team)
+        {
+            return team == 0 ? Color.DeepSkyBlue : Color.Tomato;
+        }
+
+        private static string TeamName(int team)
+        {
+            return team == 0 ? "Kék" : "Piros";
+        }
+
+        private Label MakeLabel(Control parent, string text, int x, int y, float size, FontStyle style, Color color)
+        {
+            var l = new Label
+            {
+                Text = text,
+                Location = new Point(x, y),
+                AutoSize = true,
+                BackColor = Color.Transparent,
+                ForeColor = color,
+                Font = new Font("Segoe UI", size, style)
+            };
+            parent.Controls.Add(l);
+            return l;
+        }
+
+        private PictureBox MakeIconBox(Control parent, int x, int y, int size)
+        {
+            var pb = new PictureBox
+            {
+                Location = new Point(x, y),
+                Size = new Size(size, size),
+                SizeMode = PictureBoxSizeMode.StretchImage,
+                BackColor = Color.FromArgb(40, 255, 255, 255)
+            };
+            parent.Controls.Add(pb);
+            return pb;
+        }
+
+        // "Címke + legördülő" sor a panel tetején
+        private ComboBox MakeTopCombo(Panel parent, string caption, string[] items)
+        {
+            MakeLabel(parent, caption, 33, 20, 12f, FontStyle.Bold, Color.Cyan);
+            var cb = new ComboBox
+            {
+                Location = new Point(150, 19),
+                Size = new Size(220, 24),
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = new Font("Microsoft Sans Serif", 9.75f)
+            };
+            cb.Items.AddRange(items);
+            parent.Controls.Add(cb);
+            return cb;
+        }
+
+        // ---------------- Helytartó és ikonok ----------------
+
+        // Képesség helytartók: imgs\abilty_placeholders\
+        //   passive.jpg, rank_0..rank_5.jpg (Q/W/E szintje szerint), ult_rank_0..ult_rank_3.jpg (R szintje szerint)
+        private string FindPlaceholderDir()
+        {
+            return FindFolder("abilty_placeholders") ?? FindFolder("ability_placeholders");
+        }
+
+        private Image LoadFromDir(string dir, string baseName)
+        {
+            string[] exts = { ".jpg", ".png", ".jpeg" };
+            foreach (string ext in exts)
+            {
+                string path = Path.Combine(dir, baseName + ext);
+                if (File.Exists(path)) return LoadImage(path);
+            }
+            return null;
+        }
+
+        // Q/W/E (index 0-2): rank_<szint>, R (index 3): ult_rank_<szint>
+        private Image GetAbilityPlaceholder(int abilityIndex, int level)
+        {
+            string dir = FindPlaceholderDir();
+            if (dir != null)
+            {
+                string name = abilityIndex == 3
+                    ? "ult_rank_" + Math.Min(level, 3)
+                    : "rank_" + Math.Min(level, 5);
+                Image img = LoadFromDir(dir, name);
+                if (img != null) return Trimmed(img);
+            }
+            return DrawnPlaceholder();
+        }
+
+        // Rúnához és summoner spellekhez (amíg nincs saját ikonjuk): passive.jpg
+        private Image GetGenericPlaceholder()
+        {
+            string dir = FindPlaceholderDir();
+            if (dir != null)
+            {
+                Image img = LoadFromDir(dir, "passive");
+                if (img != null) return Trimmed(img);
+            }
+            return DrawnPlaceholder();
+        }
+
+        // Végső tartalék (pl. item ikon nélkül): kódból rajzolt "?" négyzet
+        private Image DrawnPlaceholder()
+        {
+            if (placeholderImg != null) return placeholderImg;
+
+            var bmp = new Bitmap(64, 64);
+            using (Graphics g = Graphics.FromImage(bmp))
+            using (var f = new Font("Segoe UI", 28f, FontStyle.Bold))
+            using (var br = new SolidBrush(Color.Cyan))
+            {
+                g.Clear(Color.FromArgb(55, 62, 85));
+                var fmt = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString("?", f, br, new RectangleF(0, 0, 64, 64), fmt);
+            }
+            placeholderImg = bmp;
+            return placeholderImg;
+        }
+
+        // imgs\<mappa>\<név>.png/jpg  (a név szóközzel, _-lal, szóköz nélkül is jó)
+        private Image LoadNamedIcon(string folderName, string name)
+        {
+            string dir = FindFolder(folderName);
+            if (dir == null) return null;
+
+            string[] variants = { name, name.Replace(" ", "_"), name.Replace(" ", ""), name.Replace(" ", "-") };
+            string[] exts = { ".png", ".jpg", ".jpeg", ".webp" };
+
+            foreach (string v in variants)
+                foreach (string ext in exts)
+                {
+                    string path = Path.Combine(dir, v + ext);
+                    if (File.Exists(path))
+                    {
+                        Image img = LoadImage(path);
+                        if (img != null) return img;
+                    }
+                }
+            return null;
+        }
+
+        private Image GetSummonerIcon(string name)
+        {
+            return LoadNamedIcon("summoners", name) ?? LoadNamedIcon("summonerspells", name) ?? GetGenericPlaceholder();
+        }
+
+        private Image GetRuneIcon(string name)
+        {
+            return LoadNamedIcon("runes", name) ?? GetGenericPlaceholder();
+        }
+
+        // ---------------- Fülek kezelése ----------------
+
+        private void BuildTabs()
+        {
+            panelChampion = NewTabPanel();
+            panelItems = NewTabPanel();
+            panelRanglista = NewTabPanel();
+
+            BuildChampionTab();
+            BuildItemsTab();
+            BuildRanglistaTab();
+
+            // Ha a designerben már be vannak kötve (dupla kattintás a gombra), nem fut le kétszer:
+            // előbb levesszük, aztán rákötjük.
+            button_jatekosadatok.Click -= button_jatekosadatok_Click;
+            button_jatekosadatok.Click += button_jatekosadatok_Click;
+            button_champ.Click -= button_champ_Click;
+            button_champ.Click += button_champ_Click;
+            button_items.Click -= button_items_Click;
+            button_items.Click += button_items_Click;
+            button_ranglista.Click -= button_ranglista_Click;
+            button_ranglista.Click += button_ranglista_Click;
+        }
+
+        // Ezeknek a neveknek egyezniük kell azzal, amit a Form1.Designer.cs használ
+        private void button_jatekosadatok_Click(object sender, EventArgs e) { ShowTab(panel2); }
+        private void button_champ_Click(object sender, EventArgs e) { ShowTab(panelChampion); }
+        private void button_items_Click(object sender, EventArgs e) { ShowTab(panelItems); }
+        private void button_ranglista_Click(object sender, EventArgs e) { ShowTab(panelRanglista); }
+
+        // Ugyanott és akkora, mint a Játékos Adatok panel (panel2)
+        private Panel NewTabPanel()
+        {
+            var pnl = new Panel
+            {
+                BackColor = panel2.BackColor,
+                Location = panel2.Location,
+                Size = panel2.Size,
+                Visible = false
+            };
+            this.Controls.Add(pnl);
+            return pnl;
+        }
+
+        private void ShowTab(Panel active)
+        {
+            panel2.Visible = (active == panel2);
+            panelChampion.Visible = (active == panelChampion);
+            panelItems.Visible = (active == panelItems);
+            panelRanglista.Visible = (active == panelRanglista);
+
+            // az aktív fül gombja világosabb
+            Button activeBtn =
+                active == panelChampion ? button_champ :
+                active == panelItems ? button_items :
+                active == panelRanglista ? button_ranglista : button_jatekosadatok;
+
+            Button[] tabButtons = { button_jatekosadatok, button_champ, button_items, button_ranglista };
+            foreach (Button b in tabButtons)
+                b.BackColor = (b == activeBtn) ? Color.FromArgb(85, 100, 140) : Color.FromArgb(52, 59, 80);
+
+            if (active == panelChampion) RefreshChampionTab();
+            else if (active == panelItems) RefreshItemsTab();
+            else if (active == panelRanglista) RefreshRanglistaTab();
+        }
+
+        // A fülön kiválasztott játékos legyen ugyanaz, mint a Játékos Adatok fülön
+        private void SyncCombo(ComboBox cb)
+        {
+            if (comboBox1.SelectedIndex >= 0 && comboBox1.SelectedIndex < cb.Items.Count)
+                cb.SelectedIndex = comboBox1.SelectedIndex;
+            else if (cb.SelectedIndex < 0 && cb.Items.Count > 0)
+                cb.SelectedIndex = 0;
+        }
+
+        private void PlayerComboChanged(ComboBox cb)
+        {
+            if (cb.SelectedIndex >= 0 && cb.SelectedIndex != comboBox1.SelectedIndex)
+                comboBox1.SelectedIndex = cb.SelectedIndex;
+        }
+
+        // ---------------- Champion fül ----------------
+
+        private void BuildChampionTab()
+        {
+            cmbChamp = MakeTopCombo(panelChampion, "Játékos neve:", playernames);
+            cmbChamp.SelectedIndexChanged += (s, e) => { PlayerComboChanged(cmbChamp); RefreshChampionDetail(); };
+
+            champBigIcon = new PictureBox
+            {
+                Location = new Point(33, 65),
+                Size = new Size(128, 128),
+                SizeMode = PictureBoxSizeMode.StretchImage,
+                BackColor = Color.Transparent
+            };
+            panelChampion.Controls.Add(champBigIcon);
+
+            lblChampName = MakeLabel(panelChampion, "", 180, 70, 20f, FontStyle.Bold, Color.Cyan);
+            lblChampOwner = MakeLabel(panelChampion, "", 180, 120, 12f, FontStyle.Regular, Color.White);
+            lblChampInfo = MakeLabel(panelChampion, "", 180, 150, 12f, FontStyle.Regular, Color.White);
+
+            MakeLabel(panelChampion, "Képességek", 33, 210, 11f, FontStyle.Bold, Color.LightGray);
+            for (int i = 0; i < 4; i++)
+            {
+                champAbilityBoxes[i] = MakeIconBox(panelChampion, 33 + i * 120, 238, 80);
+                champAbilityBoxes[i].SizeMode = PictureBoxSizeMode.Zoom;
+                champAbilityLabels[i] = MakeLabel(panelChampion, "", 33 + i * 120, 322, 11f, FontStyle.Bold, Color.White);
+            }
+
+            MakeLabel(panelChampion, "Summoner spellek", 33, 365, 11f, FontStyle.Bold, Color.LightGray);
+            for (int i = 0; i < 2; i++)
+            {
+                summonerBoxes[i] = MakeIconBox(panelChampion, 33 + i * 100, 392, 64);
+                summonerLabels[i] = MakeLabel(panelChampion, "", 33 + i * 100, 460, 10f, FontStyle.Bold, Color.Gold);
+            }
+
+            MakeLabel(panelChampion, "Rúna", 300, 365, 11f, FontStyle.Bold, Color.LightGray);
+            runeBox = MakeIconBox(panelChampion, 300, 392, 64);
+            runeLabel = MakeLabel(panelChampion, "", 300, 460, 10f, FontStyle.Bold, Color.Orchid);
+        }
+
+        private void RefreshChampionTab()
+        {
+            if (players == null || players.Count == 0) return;
+            SyncCombo(cmbChamp);
+            RefreshChampionDetail();
+        }
+
+        private void RefreshChampionDetail()
+        {
+            int idx = cmbChamp.SelectedIndex;
+            if (players == null || idx < 0 || idx >= players.Count) return;
+
+            Player p = players[idx];
+            string[] keys = { "Q", "W", "E", "R" };
+
+            champBigIcon.Image = LoadImage(p.Champ.IconPath);
+            lblChampName.Text = p.Champ.Name;
+            lblChampOwner.Text = "Játékos: " + p.Name + " (" + TeamName(p.Team) + " csapat)";
+            lblChampInfo.Text = "Szint: " + p.Level + "     Kill: " + p.Kills;
+
+            for (int i = 0; i < 4; i++)
+            {
+                champAbilityBoxes[i].Image = Trimmed(LoadImage(p.Champ.AbilityPaths[i])) ?? GetAbilityPlaceholder(i, p.AbilityLevels[i]);
+                champAbilityLabels[i].Text = keys[i] + "  |  Lv " + p.AbilityLevels[i];
+            }
+
+            string[] spells = { p.Summoner1, p.Summoner2 };
+            for (int i = 0; i < 2; i++)
+            {
+                summonerBoxes[i].Image = GetSummonerIcon(spells[i]);
+                summonerLabels[i].Text = spells[i];
+                itemTip.SetToolTip(summonerBoxes[i], spells[i]);
+            }
+
+            runeBox.Image = GetRuneIcon(p.Rune);
+            runeLabel.Text = p.Rune;
+            itemTip.SetToolTip(runeBox, p.Rune);
+        }
+
+        // ---------------- Items fül ----------------
+
+        private Label lblItemTotals;
+
+        private void BuildItemsTab()
+        {
+            cmbItems = MakeTopCombo(panelItems, "Játékos neve:", playernames);
+            cmbItems.SelectedIndexChanged += (s, e) => { PlayerComboChanged(cmbItems); RefreshItemsDetail(); };
+
+            lblItemSummary = MakeLabel(panelItems, "", 33, 65, 12f, FontStyle.Bold, Color.White);
+
+            lblItemTotals = MakeLabel(panelItems, "", 33, 92, 10f, FontStyle.Regular, Color.LightGreen);
+            lblItemTotals.MaximumSize = new Size(770, 0);
+
+            for (int i = 0; i < 6; i++)
+            {
+                int x = 33 + i * 130;
+                itemBigBoxes[i] = MakeIconBox(panelItems, x, 160, 96);
+
+                itemBigNames[i] = new Label
+                {
+                    Location = new Point(x, 262),
+                    Size = new Size(124, 40),
+                    BackColor = Color.Transparent,
+                    ForeColor = Color.White,
+                    Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+                };
+                panelItems.Controls.Add(itemBigNames[i]);
+
+                itemBigInfo[i] = new Label
+                {
+                    Location = new Point(x, 306),
+                    Size = new Size(124, 150),
+                    BackColor = Color.Transparent,
+                    ForeColor = Color.LightGreen,
+                    Font = new Font("Segoe UI", 9f)
+                };
+                panelItems.Controls.Add(itemBigInfo[i]);
+            }
+        }
+
+        private void RefreshItemsTab()
+        {
+            if (players == null || players.Count == 0) return;
+            SyncCombo(cmbItems);
+            RefreshItemsDetail();
+        }
+
+        private void RefreshItemsDetail()
+        {
+            int idx = cmbItems.SelectedIndex;
+            if (players == null || idx < 0 || idx >= players.Count) return;
+
+            Player p = players[idx];
+            int itemHp = p.Items.Sum(it => it.BonusHp);
+
+            lblItemSummary.Text = "Gold: " + p.Gold + "      Item HP: +" + itemHp + "      Összes HP: " + p.TotalHp
+                                  + "      Itemek: " + p.Items.Count + "/6";
+
+            lblItemTotals.Text = p.Items.Count == 0
+                ? "Nincs item."
+                : "Itemek összesen: " + StatFormat.Format(StatFormat.Sum(p.Items), null, ", ");
+
+            for (int i = 0; i < 6; i++)
+            {
+                if (i < p.Items.Count)
+                {
+                    Item it = p.Items[i];
+                    itemBigBoxes[i].Image = LoadImage(it.IconPath) ?? DrawnPlaceholder();
+                    itemBigNames[i].Text = it.Name;
+                    itemBigInfo[i].Text = it.HasWikiStats
+                        ? StatFormat.Format(it.Stats, it.Special, Environment.NewLine)
+                        : "(nincs wiki adat)" + Environment.NewLine + "+" + it.BonusHp + " HP";
+                    itemTip.SetToolTip(itemBigBoxes[i], it.Name + (it.Cost > 0 ? " (" + it.Cost + " gold)" : ""));
+                }
+                else
+                {
+                    itemBigBoxes[i].Image = null;
+                    itemBigNames[i].Text = "";
+                    itemBigInfo[i].Text = "";
+                    itemTip.SetToolTip(itemBigBoxes[i], "");
+                }
+            }
+        }
+
+        // ---------------- Ranglista fül ----------------
+
+        private void BuildRanglistaTab()
+        {
+            cmbRank = MakeTopCombo(panelRanglista, "Rendezés:", new string[] { "Szint", "Kill", "Gold" });
+            cmbRank.SelectedIndex = 0;
+            cmbRank.SelectedIndexChanged += (s, e) => RefreshRanglistaTab();
+
+            lvRank = new ListView
+            {
+                Location = new Point(20, 65),
+                Size = new Size(795, 435),
+                View = View.Details,
+                FullRowSelect = true,
+                HeaderStyle = ColumnHeaderStyle.Nonclickable,
+                BackColor = Color.FromArgb(40, 48, 68),
+                ForeColor = Color.White,
+                BorderStyle = BorderStyle.None,
+                Font = new Font("Segoe UI", 11f)
+            };
+            lvRank.Columns.Add("#", 50);
+            lvRank.Columns.Add("Játékos", 230);
+            lvRank.Columns.Add("Champion", 160);
+            lvRank.Columns.Add("Csapat", 90);
+            lvRank.Columns.Add("Szint", 80);
+            lvRank.Columns.Add("Kill", 80);
+            lvRank.Columns.Add("Gold", 90);
+            panelRanglista.Controls.Add(lvRank);
+        }
+
+        // A legördülőben választott szempont az elsődleges, utána a másik kettő dönt
+        private void RefreshRanglistaTab()
+        {
+            if (players == null) return;
+
+            IOrderedEnumerable<Player> q;
+            switch (cmbRank.SelectedIndex)
+            {
+                case 1:
+                    q = players.OrderByDescending(p => p.Kills).ThenByDescending(p => p.Level).ThenByDescending(p => p.Gold);
+                    break;
+                case 2:
+                    q = players.OrderByDescending(p => p.Gold).ThenByDescending(p => p.Level).ThenByDescending(p => p.Kills);
+                    break;
+                default:
+                    q = players.OrderByDescending(p => p.Level).ThenByDescending(p => p.Kills).ThenByDescending(p => p.Gold);
+                    break;
+            }
+            var sorted = q.ToList();
+
+            lvRank.Items.Clear();
+            for (int i = 0; i < sorted.Count; i++)
+            {
+                Player p = sorted[i];
+                var row = new ListViewItem(new string[]
+                {
+                    (i + 1).ToString(),
+                    p.Name,
+                    p.Champ.Name,
+                    TeamName(p.Team),
+                    p.Level.ToString(),
+                    p.Kills.ToString(),
+                    p.Gold.ToString()
+                });
+                row.ForeColor = TeamColor(p.Team);
+                lvRank.Items.Add(row);
             }
         }
 
@@ -188,6 +688,33 @@ namespace TSZ_GYB_kokanylol
         // ------------------------------------------------------------------
         // Adatgenerálás
         // ------------------------------------------------------------------
+
+        private static readonly string[] SummonerSpells =
+            { "Flash", "Ignite", "Heal", "Barrier", "Teleport", "Exhaust", "Cleanse", "Ghost", "Smite" };
+
+        private static readonly string[] Runes =
+            { "Electrocute", "Conqueror", "Press the Attack", "Phase Rush", "Arcane Comet", "Fleet Footwork",
+              "Grasp of the Undying", "Aftershock", "Glacial Augment", "First Strike", "Lethal Tempo", "Summon Aery" };
+
+        // Képességpontok: szintenként 1 pont, Q/W/E max 5 (szint/2 felfelé kerekítve a korlát),
+        // R max 3 és csak 6., 11., 16. szinttől
+        private int[] GenerateAbilityLevels(int level)
+        {
+            int[] lv = new int[4];
+            int basicCap = Math.Min(5, (level + 1) / 2);
+            int rCap = level >= 16 ? 3 : level >= 11 ? 2 : level >= 6 ? 1 : 0;
+
+            for (int point = 0; point < level; point++)
+            {
+                var open = new List<int>();
+                for (int i = 0; i < 3; i++) if (lv[i] < basicCap) open.Add(i);
+                if (lv[3] < rCap) open.Add(3);
+                if (open.Count == 0) break;
+
+                lv[open[rnd.Next(open.Count)]]++;
+            }
+            return lv;
+        }
 
         private List<Player> GeneratePlayers()
         {
@@ -211,6 +738,13 @@ namespace TSZ_GYB_kokanylol
                     Gold = rnd.Next(0, 1001),
                     Kills = rnd.Next(0, 15)
                 };
+
+                // summoner spellek, rúna, képességszintek
+                p.Summoner1 = SummonerSpells[rnd.Next(SummonerSpells.Length)];
+                do { p.Summoner2 = SummonerSpells[rnd.Next(SummonerSpells.Length)]; }
+                while (p.Summoner2 == p.Summoner1);
+                p.Rune = Runes[rnd.Next(Runes.Length)];
+                p.AbilityLevels = GenerateAbilityLevels(level);
 
                 // a gold alapján 0-6 item, komponensek nélkül
                 p.Items = GenerateItems(p.Gold);
@@ -250,6 +784,110 @@ namespace TSZ_GYB_kokanylol
 
             string starter = Directory.GetDirectories(imgs, "starteritems", SearchOption.AllDirectories).FirstOrDefault();
             return starter == null ? null : Directory.GetParent(starter).FullName;
+        }
+
+        // ------------------------------------------------------------------
+        // Item statok a LoL wikiből (Module:ItemData/data)
+        // Első indításkor letölti, utána a wiki_itemdata.lua.txt fájlból (a program mappájában) olvassa.
+        // Ha nincs internet, ezt a fájlt kézzel is bemásolhatod (lásd a válaszban).
+        // ------------------------------------------------------------------
+
+        private Dictionary<string, WikiItem> wikiData;
+
+        private static readonly Dictionary<string, string> StarterAliases = new Dictionary<string, string>
+        {
+            { "dblade", "Doran's Blade" },
+            { "dbow", "Doran's Bow" },
+            { "dhelm", "Doran's Helm" },
+            { "dring", "Doran's Ring" },
+            { "dshield", "Doran's Shield" }
+        };
+
+        private static string GetWikiSource()
+        {
+            string cache = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wiki_itemdata.lua.txt");
+            try
+            {
+                if (File.Exists(cache))
+                {
+                    string cached = File.ReadAllText(cache, Encoding.UTF8);
+                    if (cached.Contains("[\"stats\"]")) return cached;
+                }
+            }
+            catch (Exception) { }
+
+            string[] urls =
+            {
+                "https://wiki.leagueoflegends.com/en-us/Module:ItemData/data?action=raw",
+                "https://wiki.leagueoflegends.com/en-us/index.php?title=Module:ItemData/data&action=raw"
+            };
+
+            foreach (string url in urls)
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2
+                    var req = (HttpWebRequest)WebRequest.Create(url);
+                    req.UserAgent = "LoLDraftHomework/1.0 (school project)";
+                    req.Timeout = 8000;
+
+                    using (var resp = (HttpWebResponse)req.GetResponse())
+                    using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                    {
+                        string txt = sr.ReadToEnd();
+                        if (txt.Contains("[\"stats\"]"))
+                        {
+                            try { File.WriteAllText(cache, txt, Encoding.UTF8); } catch (Exception) { }
+                            return txt;
+                        }
+                    }
+                }
+                catch (Exception) { }
+            }
+            return null;
+        }
+
+        private void LoadWikiData()
+        {
+            string src = GetWikiSource();
+            wikiData = src == null ? null : WikiItemParser.Parse(src);
+            if (wikiData != null && wikiData.Count == 0) wikiData = null;
+        }
+
+        private void ApplyWikiStats(Item it)
+        {
+            if (wikiData == null) return;
+
+            string key = it.Name.Replace('\u2019', '\'').Trim();
+            string alias;
+            if (StarterAliases.TryGetValue(key.ToLower(), out alias)) key = alias;
+
+            WikiItem w;
+            if (!wikiData.TryGetValue(key, out w)) return;
+
+            it.Name = key;
+            it.HasWikiStats = true;
+            it.Stats = w.Stats;
+            it.Special = w.Spec;
+            if (w.Cost > 0) it.Cost = w.Cost;
+
+            double hp;
+            it.BonusHp = w.Stats.TryGetValue("hp", out hp) ? (int)hp : 0;
+        }
+
+        // Ability képek: a szélről induló fekete háttér átlátszó lesz, a kép a tartalomra vágva (egyszer számoljuk)
+        private Dictionary<Image, Image> trimCache = new Dictionary<Image, Image>();
+
+        private Image Trimmed(Image src)
+        {
+            if (src == null) return null;
+
+            Image result;
+            if (trimCache.TryGetValue(src, out result)) return result;
+
+            result = ImageTools.TrimDarkBackground(src, 45);
+            trimCache[src] = result;
+            return result;
         }
 
         // Max 1 cipő, max 1 starter (egyik sem kötelező), a többi legendary item.
@@ -304,6 +942,11 @@ namespace TSZ_GYB_kokanylol
             {
                 legendaryPool = CreateFallbackItems();   // tartalék, ha nincs meg a mappa
             }
+
+            // valódi statok a wikiből (ha nincs adat egy itemhez, marad a korábbi "kókány" HP)
+            LoadWikiData();
+            foreach (Item it in legendaryPool.Concat(bootsPool).Concat(starterPool))
+                ApplyWikiStats(it);
         }
 
         private void AddItems(string dir, string category, List<Item> target, SearchOption option)
@@ -430,9 +1073,14 @@ namespace TSZ_GYB_kokanylol
 
             if (!File.Exists(path)) return null;
 
+            Image cached;
+            if (imgCache.TryGetValue(path, out cached)) return cached;   // egyszer töltjük be
+
             using (var img = Image.FromFile(path))
             {
-                return new Bitmap(img);
+                Image copy = new Bitmap(img);
+                imgCache[path] = copy;
+                return copy;
             }
         }
     }
@@ -448,6 +1096,9 @@ namespace TSZ_GYB_kokanylol
         public string IconPath { get; set; }
         public int Cost { get; set; }
         public int BonusHp { get; set; }
+        public Dictionary<string, double> Stats { get; set; } = new Dictionary<string, double>();
+        public string Special { get; set; }
+        public bool HasWikiStats { get; set; }
     }
 
     public class Champion
@@ -467,11 +1118,251 @@ namespace TSZ_GYB_kokanylol
         public int Gold { get; set; }
         public int Kills { get; set; }
         public List<Item> Items { get; set; } = new List<Item>();
+        public string Summoner1 { get; set; }
+        public string Summoner2 { get; set; }
+        public string Rune { get; set; }
+        public int[] AbilityLevels { get; set; } = new int[4];   // Q, W, E, R
 
         // base hp + item hp stat
         public int TotalHp
         {
             get { return BaseHp + Items.Sum(i => i.BonusHp); }
+        }
+    }
+
+    // ----------------------------------------------------------------------
+    // Segédosztályok: wiki item adat, stat formázás, képek vágása
+    // ----------------------------------------------------------------------
+
+    public class WikiItem
+    {
+        public Dictionary<string, double> Stats = new Dictionary<string, double>();
+        public string Spec;
+        public int Cost;
+    }
+
+    // A wiki "Module:ItemData/data" Lua forrásából kiolvassa az itemek statjait
+    public static class WikiItemParser
+    {
+        private static readonly Regex ReItem = new Regex(@"^(?: {4}|\t)\[""(.+)""\]\s*=\s*\{\s*$");
+        private static readonly Regex ReStatsOpen = new Regex(@"^\s*\[""stats""\]\s*=\s*\{\s*$");
+        private static readonly Regex ReClose = new Regex(@"^\s*\},?\s*$");
+        private static readonly Regex ReStat = new Regex(@"\[""(\w+)""\]\s*=\s*(-?\d+(?:\.\d+)?)\s*,?");
+        private static readonly Regex ReSpec = new Regex(@"\[""spec\d?""\]\s*=\s*""(.*)""");
+        private static readonly Regex ReBuy = new Regex(@"^\s*\[""buy""\]\s*=\s*(\d+)");
+
+        public static Dictionary<string, WikiItem> Parse(string lua)
+        {
+            var map = new Dictionary<string, WikiItem>(StringComparer.OrdinalIgnoreCase);
+            WikiItem cur = null;
+            bool inStats = false;
+
+            foreach (string raw in lua.Split('\n'))
+            {
+                string line = raw.TrimEnd('\r');
+
+                Match m = ReItem.Match(line);
+                if (m.Success)
+                {
+                    cur = new WikiItem();
+                    map[m.Groups[1].Value] = cur;
+                    inStats = false;
+                    continue;
+                }
+                if (cur == null) continue;
+
+                if (inStats)
+                {
+                    if (ReClose.IsMatch(line)) { inStats = false; continue; }
+
+                    Match sp = ReSpec.Match(line);
+                    if (sp.Success)
+                    {
+                        string s = Clean(sp.Groups[1].Value);
+                        cur.Spec = string.IsNullOrEmpty(cur.Spec) ? s : cur.Spec + ", " + s;
+                        continue;
+                    }
+
+                    Match st = ReStat.Match(line);
+                    if (st.Success)
+                        cur.Stats[st.Groups[1].Value] = double.Parse(st.Groups[2].Value, CultureInfo.InvariantCulture);
+                    continue;
+                }
+
+                if (ReStatsOpen.IsMatch(line)) { inStats = true; continue; }
+
+                Match b = ReBuy.Match(line);
+                if (b.Success) cur.Cost = int.Parse(b.Groups[1].Value);
+            }
+            return map;
+        }
+
+        // wiki jelölések eltávolítása ({{adaptive|80}}, [[health]] ...)
+        private static string Clean(string s)
+        {
+            s = Regex.Replace(s, @"\{\{adaptive\|([^}]*)\}\}", "$1 adaptive");
+            s = Regex.Replace(s, @"\[\[(?:[^\]|]*\|)?([^\]]*)\]\]", "$1");
+            s = Regex.Replace(s, @"\{\{[^}]*\}\}", "");
+            return s.Trim();
+        }
+    }
+
+    public static class StatFormat
+    {
+        private class Def
+        {
+            public string Key, Label, Suffix;
+            public Def(string key, string label, string suffix) { Key = key; Label = label; Suffix = suffix; }
+        }
+
+        // a megjelenítés sorrendje
+        private static readonly Def[] Defs =
+        {
+            new Def("hp", "Health", ""),
+            new Def("mana", "Mana", ""),
+            new Def("ad", "Attack Damage", ""),
+            new Def("ap", "Ability Power", ""),
+            new Def("armor", "Armor", ""),
+            new Def("mr", "Magic Resist", ""),
+            new Def("as", "Attack Speed", "%"),
+            new Def("crit", "Crit Chance", "%"),
+            new Def("ah", "Ability Haste", ""),
+            new Def("lethality", "Lethality", ""),
+            new Def("armpen", "Armor Pen", "%"),
+            new Def("mpen", "Magic Pen", "%"),
+            new Def("mpenflat", "Magic Pen", ""),
+            new Def("lifesteal", "Life Steal", "%"),
+            new Def("omnivamp", "Omnivamp", "%"),
+            new Def("hsp", "Heal & Shield Power", "%"),
+            new Def("tenacity", "Tenacity", "%"),
+            new Def("ms", "Move Speed", "%"),
+            new Def("msflat", "Move Speed", ""),
+            new Def("hp5", "Base Health Regen", "%"),
+            new Def("hp5flat", "Health Regen", ""),
+            new Def("mp5", "Base Mana Regen", "%"),
+            new Def("mp5flat", "Mana Regen", ""),
+            new Def("gp10", "Gold per 10s", ""),
+            new Def("cdr", "CDR", "%")
+        };
+
+        private static string Num(double v)
+        {
+            return v == Math.Floor(v)
+                ? ((int)v).ToString(CultureInfo.InvariantCulture)
+                : v.ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        public static string Format(Dictionary<string, double> stats, string spec, string sep)
+        {
+            var parts = new List<string>();
+
+            if (stats != null)
+            {
+                foreach (Def d in Defs)
+                {
+                    double v;
+                    if (stats.TryGetValue(d.Key, out v) && Math.Abs(v) > 0.0001)
+                        parts.Add("+" + Num(v) + d.Suffix + " " + d.Label);
+                }
+                foreach (KeyValuePair<string, double> kv in stats)
+                {
+                    string key = kv.Key;
+                    if (!Defs.Any(d => d.Key == key))
+                        parts.Add("+" + Num(kv.Value) + " " + key);
+                }
+            }
+            if (!string.IsNullOrEmpty(spec)) parts.Add(spec);
+
+            return parts.Count == 0 ? "-" : string.Join(sep, parts);
+        }
+
+        // több item statjainak összege
+        public static Dictionary<string, double> Sum(IEnumerable<Item> items)
+        {
+            var total = new Dictionary<string, double>();
+            foreach (Item it in items)
+            {
+                if (it.Stats == null) continue;
+                foreach (KeyValuePair<string, double> kv in it.Stats)
+                {
+                    double cur;
+                    total.TryGetValue(kv.Key, out cur);
+                    total[kv.Key] = cur + kv.Value;
+                }
+            }
+            return total;
+        }
+    }
+
+    public static class ImageTools
+    {
+        // A kép szélével összefüggő sötét (fekete) hátteret átlátszóvá teszi, majd a képet a
+        // látható tartalomra vágja. A nagy képeket előbb ~128 px-esre kicsinyíti.
+        public static Bitmap TrimDarkBackground(Image src, int darkLimit)
+        {
+            int w = src.Width, h = src.Height;
+            float scale = Math.Max(w, h) > 160 ? 128f / Math.Max(w, h) : 1f;
+            int nw = Math.Max(1, (int)(w * scale));
+            int nh = Math.Max(1, (int)(h * scale));
+
+            var bmp = new Bitmap(nw, nh, PixelFormat.Format32bppArgb);
+            using (Graphics g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(src, 0, 0, nw, nh);
+            }
+            w = nw; h = nh;
+
+            bool[] dark = new bool[w * h];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    Color c = bmp.GetPixel(x, y);
+                    dark[y * w + x] = c.A < 20 || (c.R + c.G + c.B) / 3 < darkLimit;
+                }
+
+            // kitöltés a széltől befelé: csak a szélhez kapcsolódó sötét terület a "háttér"
+            bool[] bg = new bool[w * h];
+            var stack = new Stack<int>();
+            Action<int, int> push = (x, y) =>
+            {
+                int i = y * w + x;
+                if (dark[i] && !bg[i]) { bg[i] = true; stack.Push(i); }
+            };
+
+            for (int x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+            for (int y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+
+            while (stack.Count > 0)
+            {
+                int i = stack.Pop();
+                int x = i % w, y = i / w;
+                if (x > 0) push(x - 1, y);
+                if (x < w - 1) push(x + 1, y);
+                if (y > 0) push(x, y - 1);
+                if (y < h - 1) push(x, y + 1);
+            }
+
+            int minX = w, minY = h, maxX = -1, maxY = -1;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    if (bg[y * w + x])
+                    {
+                        bmp.SetPixel(x, y, Color.Transparent);
+                    }
+                    else
+                    {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+
+            if (maxX < minX) return bmp;   // csupa sötét kép: nincs mit vágni
+
+            return bmp.Clone(new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1), PixelFormat.Format32bppArgb);
         }
     }
 }
