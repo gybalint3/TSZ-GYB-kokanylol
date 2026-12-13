@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -43,7 +43,6 @@ namespace TSZ_GYB_kokanylol
         private List<Item> starterPool = new List<Item>();
 
         // Futásidőben létrehozott vezérlők (nem kell a designerben felvenni)
-        private PictureBox[] abilityBoxes = new PictureBox[4];
         private PictureBox[] itemBoxes = new PictureBox[6];
         private ToolTip itemTip = new ToolTip();
         private Dictionary<string, Image> imgCache = new Dictionary<string, Image>();
@@ -80,6 +79,7 @@ namespace TSZ_GYB_kokanylol
 
             BuildChampionPanel();
             BuildTabs();
+            ApplyModernTheme();
 
             // Dropdown feltöltése a tömbből (InitializeComponent UTÁN)
             comboBox1.Items.AddRange(playernames);
@@ -109,18 +109,6 @@ namespace TSZ_GYB_kokanylol
         {
             pictureBox1.BackgroundImageLayout = ImageLayout.Stretch;
 
-            for (int i = 0; i < 4; i++)
-            {
-                abilityBoxes[i] = new PictureBox
-                {
-                    Location = new Point(170 + i * 62, 54),
-                    Size = new Size(56, 56),
-                    SizeMode = PictureBoxSizeMode.Zoom,
-                    BackColor = Color.Transparent
-                };
-                panel2.Controls.Add(abilityBoxes[i]);
-            }
-
             for (int i = 0; i < 6; i++)
             {
                 itemBoxes[i] = new PictureBox
@@ -144,6 +132,140 @@ namespace TSZ_GYB_kokanylol
             panel2.Controls.Add(statsLabel);
         }
 
+        // Egységes, kártya-alapú megjelenés az összes jobb oldali nézethez.
+        // A kártyák csak háttérelemek: a meglévő vezérlők és funkciók változatlanok maradnak.
+        private static readonly Color PageColor = Color.FromArgb(18, 24, 38);
+        private static readonly Color CardColor = Color.FromArgb(30, 39, 58);
+        private static readonly Color CardAltColor = Color.FromArgb(37, 48, 70);
+        private static readonly Color AccentColor = Color.FromArgb(0, 220, 255);
+        private static readonly Color MutedTextColor = Color.FromArgb(178, 194, 220);
+
+        private void ApplyModernTheme()
+        {
+            BackColor = PageColor;
+            panel1.BackColor = Color.FromArgb(23, 30, 46);
+
+            foreach (Panel page in new[] { panel2, panelChampion, panelItems, panelRanglista })
+            {
+                page.BackColor = PageColor;
+                page.Padding = new Padding(18);
+            }
+
+            StyleCombo(comboBox1);
+            StyleCombo(cmbRank);
+            StyleTopPicker(panelRanglista, cmbRank, "Rendezés:");
+
+            // Játékos-adatlap: fejléc, hős-kártya, stat-kártya és felszerelés-sáv.
+            AddHeading(panel2, "JÁTÉKOS ADATLAP", "Válassz játékost, és nézd meg az aktuális összeállítását.");
+            AddCard(panel2, new Rectangle(24, 116, 788, 218));
+            AddCard(panel2, new Rectangle(24, 350, 788, 142));
+            panel2.Controls.SetChildIndex(label1, 0);
+            label1.Location = new Point(34, 72);
+            label1.ForeColor = MutedTextColor;
+            label1.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+            comboBox1.Location = new Point(160, 68);
+            comboBox1.Size = new Size(250, 28);
+            pictureBox1.Location = new Point(52, 142);
+            pictureBox1.Size = new Size(142, 142);
+            labelPlayer.Location = new Point(220, 143);
+            labelPlayer.Font = new Font("Segoe UI", 20f, FontStyle.Bold);
+            labelPlayer.ForeColor = AccentColor;
+            labelChampNev.Location = new Point(220, 195);
+            labelSzint.Location = new Point(220, 230);
+            labelKillek.Location = new Point(380, 230);
+            labelHP.Location = new Point(520, 230);
+            foreach (Label label in new[] { labelChampNev, labelSzint, labelKillek, labelHP })
+            {
+                label.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
+                label.ForeColor = MutedTextColor;
+            }
+            statsLabel.Location = new Point(52, 370);
+            statsLabel.Font = new Font("Segoe UI", 11f, FontStyle.Bold);
+            statsLabel.ForeColor = MutedTextColor;
+            for (int i = 0; i < itemBoxes.Length; i++)
+            {
+                itemBoxes[i].Location = new Point(440 + i * 56, 370);
+                itemBoxes[i].Size = new Size(48, 48);
+            }
+
+            // Champion-nézet.
+            AddHeading(panelChampion, "CHAMPION PROFIL", "Képességek, idézői varázslatok és rúna egy helyen.");
+            AddCard(panelChampion, new Rectangle(24, 116, 788, 90));
+            AddCard(panelChampion, new Rectangle(24, 218, 520, 130));
+            AddCard(panelChampion, new Rectangle(24, 360, 520, 126));
+            champBigIcon.BackColor = CardAltColor;
+            foreach (PictureBox pb in champAbilityBoxes.Concat(summonerBoxes).Concat(new[] { runeBox })) pb.BackColor = CardAltColor;
+
+            // Itemek és ranglista.
+            AddHeading(panelItems, "FELSZERELÉS", "A kiválasztott játékos hat tárgyhelye és összesített statjai.");
+            AddCard(panelItems, new Rectangle(24, 116, 788, 88));
+            AddCard(panelItems, new Rectangle(24, 218, 788, 268));
+            foreach (PictureBox pb in itemBigBoxes) pb.BackColor = CardAltColor;
+
+            AddHeading(panelRanglista, "RANGLISTA", "Rendezd a játékosokat szint, kill vagy gold alapján.");
+            AddCard(panelRanglista, new Rectangle(24, 116, 788, 370));
+            lvRank.OwnerDraw = true;
+            lvRank.DrawColumnHeader += DrawRankHeader;
+            lvRank.DrawItem += (s, e) => { };
+            lvRank.DrawSubItem += (s, e) =>
+            {
+                e.Graphics.FillRectangle(new SolidBrush(e.ItemIndex % 2 == 0 ? CardColor : CardAltColor), e.Bounds);
+                TextRenderer.DrawText(e.Graphics, e.SubItem.Text, lvRank.Font, e.Bounds, e.Item.ForeColor,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            };
+        }
+
+        private void StyleCombo(ComboBox combo)
+        {
+            combo.BackColor = CardAltColor;
+            combo.ForeColor = Color.White;
+            combo.FlatStyle = FlatStyle.Flat;
+            combo.Font = new Font("Segoe UI", 10f, FontStyle.Regular);
+        }
+
+        private void StyleTopPicker(Panel parent, ComboBox combo, string caption)
+        {
+            combo.Location = new Point(155, 68);
+            combo.Size = new Size(230, 28);
+            foreach (Control control in parent.Controls)
+            {
+                Label label = control as Label;
+                if (label != null && label.Text == caption)
+                {
+                    label.Location = new Point(32, 72);
+                    label.ForeColor = MutedTextColor;
+                    label.Font = new Font("Segoe UI", 10.5f, FontStyle.Bold);
+                    break;
+                }
+            }
+        }
+
+        private void AddHeading(Panel parent, string title, string subtitle)
+        {
+            MakeLabel(parent, title, 28, 17, 17f, FontStyle.Bold, AccentColor);
+            MakeLabel(parent, subtitle, 30, 49, 9.5f, FontStyle.Regular, MutedTextColor);
+        }
+
+        private void AddCard(Panel parent, Rectangle bounds)
+        {
+            var card = new RoundedPanel
+            {
+                BackColor = CardColor,
+                Location = bounds.Location,
+                Size = bounds.Size,
+                CornerRadius = 14
+            };
+            parent.Controls.Add(card);
+            card.SendToBack();
+        }
+
+        private void DrawRankHeader(object sender, DrawListViewColumnHeaderEventArgs e)
+        {
+            e.Graphics.FillRectangle(new SolidBrush(AccentColor), e.Bounds);
+            TextRenderer.DrawText(e.Graphics, e.Header.Text, new Font("Segoe UI", 9.5f, FontStyle.Bold), e.Bounds,
+                PageColor, TextFormatFlags.VerticalCenter | TextFormatFlags.Left);
+        }
+
         private void comboBox1_SelectedIndexChanged(object sender, EventArgs e)
         {
             if (comboBox1.SelectedIndex < 0) return;
@@ -161,9 +283,6 @@ namespace TSZ_GYB_kokanylol
             labelKillek.Text = "Kill: " + p.Kills;
 
             pictureBox1.BackgroundImage = LoadImage(p.Champ.IconPath);
-            for (int i = 0; i < 4; i++)
-                abilityBoxes[i].Image = Trimmed(LoadImage(p.Champ.AbilityPaths[i]));
-
             // ami nem kapott külön label-t: csapat, gold, itemek
             statsLabel.Text =
                 "Csapat: " + (p.Team == 0 ? "Kék" : "Piros") + Environment.NewLine +
@@ -194,7 +313,6 @@ namespace TSZ_GYB_kokanylol
         private Image placeholderImg;
 
         // Champion fül
-        private ComboBox cmbChamp;
         private PictureBox champBigIcon;
         private Label lblChampName, lblChampOwner, lblChampInfo;
         private PictureBox[] champAbilityBoxes = new PictureBox[4];
@@ -205,7 +323,6 @@ namespace TSZ_GYB_kokanylol
         private Label runeLabel;
 
         // Items fül
-        private ComboBox cmbItems;
         private Label lblItemSummary;
         private PictureBox[] itemBigBoxes = new PictureBox[6];
         private Label[] itemBigNames = new Label[6];
@@ -432,28 +549,10 @@ namespace TSZ_GYB_kokanylol
             else if (active == panelRanglista) RefreshRanglistaTab();
         }
 
-        // A fülön kiválasztott játékos legyen ugyanaz, mint a Játékos Adatok fülön
-        private void SyncCombo(ComboBox cb)
-        {
-            if (comboBox1.SelectedIndex >= 0 && comboBox1.SelectedIndex < cb.Items.Count)
-                cb.SelectedIndex = comboBox1.SelectedIndex;
-            else if (cb.SelectedIndex < 0 && cb.Items.Count > 0)
-                cb.SelectedIndex = 0;
-        }
-
-        private void PlayerComboChanged(ComboBox cb)
-        {
-            if (cb.SelectedIndex >= 0 && cb.SelectedIndex != comboBox1.SelectedIndex)
-                comboBox1.SelectedIndex = cb.SelectedIndex;
-        }
-
         // ---------------- Champion fül ----------------
 
         private void BuildChampionTab()
         {
-            cmbChamp = MakeTopCombo(panelChampion, "Játékos neve:", playernames);
-            cmbChamp.SelectedIndexChanged += (s, e) => { PlayerComboChanged(cmbChamp); RefreshChampionDetail(); };
-
             champBigIcon = new PictureBox
             {
                 Location = new Point(33, 65),
@@ -490,13 +589,12 @@ namespace TSZ_GYB_kokanylol
         private void RefreshChampionTab()
         {
             if (players == null || players.Count == 0) return;
-            SyncCombo(cmbChamp);
             RefreshChampionDetail();
         }
 
         private void RefreshChampionDetail()
         {
-            int idx = cmbChamp.SelectedIndex;
+            int idx = comboBox1.SelectedIndex;
             if (players == null || idx < 0 || idx >= players.Count) return;
 
             Player p = players[idx];
@@ -532,9 +630,6 @@ namespace TSZ_GYB_kokanylol
 
         private void BuildItemsTab()
         {
-            cmbItems = MakeTopCombo(panelItems, "Játékos neve:", playernames);
-            cmbItems.SelectedIndexChanged += (s, e) => { PlayerComboChanged(cmbItems); RefreshItemsDetail(); };
-
             lblItemSummary = MakeLabel(panelItems, "", 33, 65, 12f, FontStyle.Bold, Color.White);
 
             lblItemTotals = MakeLabel(panelItems, "", 33, 92, 10f, FontStyle.Regular, Color.LightGreen);
@@ -570,13 +665,12 @@ namespace TSZ_GYB_kokanylol
         private void RefreshItemsTab()
         {
             if (players == null || players.Count == 0) return;
-            SyncCombo(cmbItems);
             RefreshItemsDetail();
         }
 
         private void RefreshItemsDetail()
         {
-            int idx = cmbItems.SelectedIndex;
+            int idx = comboBox1.SelectedIndex;
             if (players == null || idx < 0 || idx >= players.Count) return;
 
             Player p = players[idx];
@@ -621,8 +715,8 @@ namespace TSZ_GYB_kokanylol
 
             lvRank = new ListView
             {
-                Location = new Point(20, 65),
-                Size = new Size(795, 435),
+                Location = new Point(20, 130),
+                Size = new Size(795, 355),
                 View = View.Details,
                 FullRowSelect = true,
                 HeaderStyle = ColumnHeaderStyle.Nonclickable,
@@ -1130,6 +1224,43 @@ namespace TSZ_GYB_kokanylol
         }
     }
 
+    // Egyszerű, újrahasznosítható háttérkártya a modern felülethez.
+    public class RoundedPanel : Panel
+    {
+        public int CornerRadius { get; set; } = 12;
+
+        public RoundedPanel()
+        {
+            DoubleBuffered = true;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using (GraphicsPath path = CreateRoundedPath(ClientRectangle, CornerRadius))
+            using (SolidBrush brush = new SolidBrush(BackColor))
+                e.Graphics.FillPath(brush, path);
+        }
+
+        protected override void OnResize(EventArgs eventargs)
+        {
+            base.OnResize(eventargs);
+            Region = new Region(CreateRoundedPath(ClientRectangle, CornerRadius));
+        }
+
+        private static GraphicsPath CreateRoundedPath(Rectangle bounds, int radius)
+        {
+            int d = Math.Min(radius * 2, Math.Min(bounds.Width, bounds.Height));
+            var path = new GraphicsPath();
+            path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+            path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+            path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+            path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+    }
+
     // ----------------------------------------------------------------------
     // Segédosztályok: wiki item adat, stat formázás, képek vágása
     // ----------------------------------------------------------------------
@@ -1366,3 +1497,4 @@ namespace TSZ_GYB_kokanylol
         }
     }
 }
+
