@@ -453,6 +453,8 @@ namespace TSZ_GYB_kokanylol
 
         // ---------------- Summoner spell és rúna ikonok ----------------
 
+        private string lastIconPath;   // a legutóbb megtalált ikon (a tooltipben látszik, hibakereséshez)
+
         private static string Norm(string s)
         {
             return new string(s.ToLower().Where(char.IsLetterOrDigit).ToArray());
@@ -475,37 +477,52 @@ namespace TSZ_GYB_kokanylol
             return roots;
         }
 
-        // Olyan mappában keres, aminek a neve tartalmazza a megadott szavak egyikét (pl. "rune" -> runes, rune, Runes...),
-        // az imgs mappában és az almappáiban. A fájlnévben elég, ha benne van a név ("52px-Aftershock_rune.jpg" <- "Aftershock").
-        private Image LoadNamedIcon(string[] folderHints, string name)
+        // Három lépésben keres az imgs mappákban és az összes almappájában (a mappa neve nem számít):
+        //  1) olyan mappában, aminek a neve tartalmazza a szót (rune / summoner / spell),
+        //  2) bárhol olyan fájl, aminek a neve tartalmazza a nevet ÉS a szót (pl. "52px-Aftershock_rune.jpg"),
+        //  3) bárhol olyan fájl, aminek a neve pontosan a név (pl. "Flash.jpg").
+        private Image LoadNamedIcon(string[] hints, string name)
         {
+            lastIconPath = null;
             string key = Norm(name);
+            List<string> roots = CandidateImgRoots();
 
-            foreach (string root in CandidateImgRoots())
+            for (int pass = 1; pass <= 3; pass++)
             {
-                var dirs = new List<string> { root };
-                dirs.AddRange(Directory.GetDirectories(root, "*", SearchOption.AllDirectories));
-
-                foreach (string dir in dirs)
+                foreach (string root in roots)
                 {
-                    string folder = Path.GetFileName(dir).ToLower();
-                    if (!folderHints.Any(h => folder.Contains(h))) continue;
+                    var dirs = new List<string> { root };
+                    dirs.AddRange(Directory.GetDirectories(root, "*", SearchOption.AllDirectories));
 
-                    string best = null;
-                    foreach (string f in Directory.GetFiles(dir))
+                    foreach (string dir in dirs)
                     {
-                        string ext = Path.GetExtension(f).ToLower();
-                        if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") continue;
+                        string folder = Path.GetFileName(dir).ToLower();
+                        if (pass == 1 && !hints.Any(h => folder.Contains(h))) continue;
 
-                        string fn = Norm(Path.GetFileNameWithoutExtension(f));
-                        if (fn == key) { best = f; break; }                 // pontos egyezés előnyben
-                        if (best == null && fn.Contains(key)) best = f;     // vagy a név benne van a fájlnévben
-                    }
+                        string best = null;
+                        foreach (string f in Directory.GetFiles(dir))
+                        {
+                            string ext = Path.GetExtension(f).ToLower();
+                            if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") continue;
 
-                    if (best != null)
-                    {
-                        Image img = LoadImage(best);
-                        if (img != null) return img;
+                            string fn = Norm(Path.GetFileNameWithoutExtension(f));
+                            if (pass == 1)
+                            {
+                                if (fn == key) { best = f; break; }
+                                if (best == null && fn.Contains(key)) best = f;
+                            }
+                            else if (pass == 2)
+                            {
+                                if (fn.Contains(key) && hints.Any(h => fn.Contains(h))) { best = f; break; }
+                            }
+                            else if (fn == key) { best = f; break; }
+                        }
+
+                        if (best != null)
+                        {
+                            Image img = LoadImage(best);
+                            if (img != null) { lastIconPath = best; return img; }
+                        }
                     }
                 }
             }
@@ -655,12 +672,12 @@ namespace TSZ_GYB_kokanylol
             {
                 summonerBoxes[i].Image = GetSummonerIcon(spells[i]);
                 summonerLabels[i].Text = spells[i];
-                itemTip.SetToolTip(summonerBoxes[i], spells[i]);
+                itemTip.SetToolTip(summonerBoxes[i], spells[i] + Environment.NewLine + (lastIconPath ?? "nincs ilyen ikon fájl"));
             }
 
             runeBox.Image = GetRuneIcon(p.Rune);
             runeLabel.Text = p.Rune;
-            itemTip.SetToolTip(runeBox, p.Rune);
+            itemTip.SetToolTip(runeBox, p.Rune + Environment.NewLine + (lastIconPath ?? "nincs ilyen ikon fájl"));
         }
 
         // ---------------- Items fül ----------------
