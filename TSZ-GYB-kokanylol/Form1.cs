@@ -19,7 +19,7 @@ namespace TSZ_GYB_kokanylol
 {
     public partial class Form1 : Form
     {
-        // A 10 játékos neve a kódban eltárolva (0-4 = 1. csapat, 5-9 = 2. csapat)
+//playerek
         private readonly string[] playernames = new string[]
         {
             "Gáspár ork",
@@ -42,7 +42,7 @@ namespace TSZ_GYB_kokanylol
         private List<Item> bootsPool = new List<Item>();
         private List<Item> starterPool = new List<Item>();
 
-        // Futásidőben létrehozott vezérlők (nem kell a designerben felvenni)
+        // Futásidőben létrehozott vezérlők 
         private PictureBox[] itemBoxes = new PictureBox[6];
         private ToolTip itemTip = new ToolTip();
         private Dictionary<string, Image> imgCache = new Dictionary<string, Image>();
@@ -55,12 +55,12 @@ namespace TSZ_GYB_kokanylol
             string imagePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "imgs", "lolhattér próba.webp");
             if (File.Exists(imagePath))
             {
-                // a GDI+ nem tud webp-t olvasni, ezért védjük, hogy ne dobjon hibát
+                //hiba vedes
                 try { this.BackgroundImage = Image.FromFile(imagePath); }
                 catch (Exception) { }
             }
 
-            // Adatok betöltése / generálása
+            //generálása
             champions = LoadChampions();
             LoadItemPools();
 
@@ -94,7 +94,7 @@ namespace TSZ_GYB_kokanylol
             ShowTab(panel2);   // induláskor a Játékos Adatok fül aktív
         }
 
-        // A Form1.Designer.cs erre az eseménykezelőre hivatkozik (this.Load += ...)
+      
         private void Form1_Load(object sender, EventArgs e)
         {
         }
@@ -103,8 +103,7 @@ namespace TSZ_GYB_kokanylol
         // UI
         // ------------------------------------------------------------------
 
-        // A vezérlők a panel2-ben vannak, ezért oda is tesszük az újakat
-        // (a pictureBox1 a champ ikon, a label-ek a designerben vannak)
+        // A vezérlők a panel2-ben vannak
         private void BuildChampionPanel()
         {
             pictureBox1.BackgroundImageLayout = ImageLayout.Stretch;
@@ -132,8 +131,6 @@ namespace TSZ_GYB_kokanylol
             panel2.Controls.Add(statsLabel);
         }
 
-        // Egységes, kártya-alapú megjelenés az összes jobb oldali nézethez.
-        // A kártyák csak háttérelemek: a meglévő vezérlők és funkciók változatlanok maradnak.
         private static readonly Color PageColor = Color.FromArgb(18, 24, 38);
         private static readonly Color CardColor = Color.FromArgb(30, 39, 58);
         private static readonly Color CardAltColor = Color.FromArgb(37, 48, 70);
@@ -155,7 +152,7 @@ namespace TSZ_GYB_kokanylol
             StyleCombo(cmbRank);
             StyleTopPicker(panelRanglista, cmbRank, "Rendezés:");
 
-            // Játékos-adatlap: fejléc, hős-kártya, stat-kártya és felszerelés-sáv.
+            // Játékos-adatlap
             AddHeading(panel2, "JÁTÉKOS ADATLAP", "Válassz játékost, és nézd meg az aktuális összeállítását.");
             AddCard(panel2, new Rectangle(24, 116, 788, 218));
             AddCard(panel2, new Rectangle(24, 350, 788, 142));
@@ -370,7 +367,6 @@ namespace TSZ_GYB_kokanylol
             return pb;
         }
 
-        // "Címke + legördülő" sor a panel tetején
         private ComboBox MakeTopCombo(Panel parent, string caption, string[] items)
         {
             MakeLabel(parent, caption, 33, 20, 12f, FontStyle.Bold, Color.Cyan);
@@ -388,8 +384,7 @@ namespace TSZ_GYB_kokanylol
 
         // ---------------- Helytartó és ikonok ----------------
 
-        // Képesség helytartók: imgs\abilty_placeholders\
-        //   passive.jpg, rank_0..rank_5.jpg (Q/W/E szintje szerint), ult_rank_0..ult_rank_3.jpg (R szintje szerint)
+        
         private string FindPlaceholderDir()
         {
             return FindFolder("abilty_placeholders") ?? FindFolder("ability_placeholders");
@@ -453,15 +448,14 @@ namespace TSZ_GYB_kokanylol
 
         // ---------------- Summoner spell és rúna ikonok ----------------
 
-        private string lastIconPath;   // a legutóbb megtalált ikon (a tooltipben látszik, hibakereséshez)
+        private string lastIconPath; 
 
         private static string Norm(string s)
         {
             return new string(s.ToLower().Where(char.IsLetterOrDigit).ToArray());
         }
 
-        // Az összes "imgs" mappa a program mappájától felfelé a projektig
-        // (pl. bin\Debug\imgs és a projekt saját imgs mappája is)
+        
         private List<string> CandidateImgRoots()
         {
             var roots = new List<string>();
@@ -551,8 +545,7 @@ namespace TSZ_GYB_kokanylol
             BuildItemsTab();
             BuildRanglistaTab();
 
-            // Ha a designerben már be vannak kötve (dupla kattintás a gombra), nem fut le kétszer:
-            // előbb levesszük, aztán rákötjük.
+           
             button_jatekosadatok.Click -= button_jatekosadatok_Click;
             button_jatekosadatok.Click += button_jatekosadatok_Click;
             button_champ.Click -= button_champ_Click;
@@ -563,13 +556,13 @@ namespace TSZ_GYB_kokanylol
             button_ranglista.Click += button_ranglista_Click;
         }
 
-        // Ezeknek a neveknek egyezniük kell azzal, amit a Form1.Designer.cs használ
+
         private void button_jatekosadatok_Click(object sender, EventArgs e) { ShowTab(panel2); }
         private void button_champ_Click(object sender, EventArgs e) { ShowTab(panelChampion); }
         private void button_items_Click(object sender, EventArgs e) { ShowTab(panelItems); }
         private void button_ranglista_Click(object sender, EventArgs e) { ShowTab(panelRanglista); }
 
-        // Ugyanott és akkora, mint a Játékos Adatok panel (panel2)
+   
         private Panel NewTabPanel()
         {
             var pnl = new Panel
@@ -590,7 +583,7 @@ namespace TSZ_GYB_kokanylol
             panelItems.Visible = (active == panelItems);
             panelRanglista.Visible = (active == panelRanglista);
 
-            // az aktív fül gombja világosabb
+            
             Button activeBtn =
                 active == panelChampion ? button_champ :
                 active == panelItems ? button_items :
@@ -791,7 +784,7 @@ namespace TSZ_GYB_kokanylol
             panelRanglista.Controls.Add(lvRank);
         }
 
-        // A legördülőben választott szempont az elsődleges, utána a másik kettő dönt
+       
         private void RefreshRanglistaTab()
         {
             if (players == null) return;
@@ -846,8 +839,7 @@ namespace TSZ_GYB_kokanylol
             { "Electrocute", "Conqueror", "Press the Attack", "Phase Rush", "Arcane Comet", "Fleet Footwork",
               "Grasp of the Undying", "Aftershock", "Glacial Augment", "First Strike", "Lethal Tempo", "Summon Aery" };
 
-        // Képességpontok: szintenként 1 pont, Q/W/E max 5 (szint/2 felfelé kerekítve a korlát),
-        // R max 3 és csak 6., 11., 16. szinttől
+        
         private int[] GenerateAbilityLevels(int level)
         {
             int[] lv = new int[4];
@@ -884,7 +876,7 @@ namespace TSZ_GYB_kokanylol
                     Name = playernames[i],
                     Team = i / 5,
                     Level = level,
-                    BaseHp = rnd.Next(500, 700) + level * 90,   // "kókány" hp
+                    BaseHp = rnd.Next(500, 700) + level * 90,   
                     Gold = rnd.Next(0, 1001),
                     Kills = rnd.Next(0, 15)
                 };
@@ -923,7 +915,7 @@ namespace TSZ_GYB_kokanylol
             return e == ".jpg" || e == ".jpeg" || e == ".png" || e == ".webp";
         }
 
-        // Az items mappa: "items" néven, vagy az imgs-ben a starteritems mappa szülője
+        
         private string FindItemsRoot()
         {
             string root = FindFolder("items");
@@ -941,6 +933,8 @@ namespace TSZ_GYB_kokanylol
         // Első indításkor letölti, utána a wiki_itemdata.lua.txt fájlból (a program mappájában) olvassa.
         // Ha nincs internet, ezt a fájlt kézzel is bemásolhatod (lásd a válaszban).
         // ------------------------------------------------------------------
+
+        // wikirol leszedi kokany
 
         private Dictionary<string, WikiItem> wikiData;
 
@@ -1025,7 +1019,7 @@ namespace TSZ_GYB_kokanylol
             it.BonusHp = w.Stats.TryGetValue("hp", out hp) ? (int)hp : 0;
         }
 
-        // Ability képek: a szélről induló fekete háttér átlátszó lesz, a kép a tartalomra vágva (egyszer számoljuk)
+        // Ability képek a kép a tartalomra vágva (egyszer számoljuk)
         private Dictionary<Image, Image> trimCache = new Dictionary<Image, Image>();
 
         private Image Trimmed(Image src)
@@ -1060,9 +1054,7 @@ namespace TSZ_GYB_kokanylol
         }
 
         // Mappaszerkezet (az items gyökér = a starteritems szülője):
-        //   starteritems\            -> starter itemek
-        //   a "boot"/"cip" nevű mappa -> cipők
-        //   a "lega" nevű mappa       -> legendary itemek (almappák: mage, tank, ...)
+        
         private void LoadItemPools()
         {
             legendaryPool.Clear(); bootsPool.Clear(); starterPool.Clear();
@@ -1080,7 +1072,7 @@ namespace TSZ_GYB_kokanylol
                         AddItems(dir, "boots", bootsPool, SearchOption.AllDirectories);
                     else if (folder.StartsWith("lega"))
                     {
-                        // almappánként: a mappa neve a kategória (mage, tank, ...)
+                        
                         foreach (string sub in Directory.GetDirectories(dir))
                             AddItems(sub, Path.GetFileName(sub).ToLower(), legendaryPool, SearchOption.AllDirectories);
                         AddItems(dir, "legendary", legendaryPool, SearchOption.TopDirectoryOnly);
@@ -1093,7 +1085,7 @@ namespace TSZ_GYB_kokanylol
                 legendaryPool = CreateFallbackItems();   // tartalék, ha nincs meg a mappa
             }
 
-            // valódi statok a wikiből (ha nincs adat egy itemhez, marad a korábbi "kókány" HP)
+            // valódi statok a wikiből (ha nincs adat egy itemhez, marad a korábbi kókány HP)
             LoadWikiData();
             foreach (Item it in legendaryPool.Concat(bootsPool).Concat(starterPool))
                 ApplyWikiStats(it);
@@ -1101,7 +1093,7 @@ namespace TSZ_GYB_kokanylol
 
         private void AddItems(string dir, string category, List<Item> target, SearchOption option)
         {
-            // ugyanazzal a névvel több formátum is lehet: jpg/png előnyben a webp-vel szemben
+            
             var groups = Directory.GetFiles(dir, "*", option)
                 .Where(f => IsImage(f))
                 .GroupBy(f => Path.GetDirectoryName(f) + "|" + Path.GetFileNameWithoutExtension(f));
@@ -1148,14 +1140,6 @@ namespace TSZ_GYB_kokanylol
             };
         }
 
-        // ------------------------------------------------------------------
-        // Champion betöltés a mappából
-        //   imgs\champelk\42px-Aatrox_OriginalSquare.jpg
-        //   imgs\abilities\Aatrox_Q.png  (W, E, R ugyanígy)
-        // ------------------------------------------------------------------
-
-        // Megkeresi a mappát a futtatási könyvtárban, majd felfelé a projekt mappáig
-        // (bin\Debug -> bin -> projekt), a "imgs\\név" és a "név" helyeken is
         private string FindFolder(string name)
         {
             string dir = AppDomain.CurrentDomain.BaseDirectory;
@@ -1208,8 +1192,7 @@ namespace TSZ_GYB_kokanylol
             return list;
         }
 
-        // Image.FromFile zárolja a fájlt, ezért másolatot adunk vissza.
-        // A GDI+ nem tud webp-t olvasni: ha van azonos nevű png, azt használjuk.
+        
         private Image LoadImage(string path)
         {
             if (string.IsNullOrEmpty(path)) return null;
@@ -1224,7 +1207,7 @@ namespace TSZ_GYB_kokanylol
             if (!File.Exists(path)) return null;
 
             Image cached;
-            if (imgCache.TryGetValue(path, out cached)) return cached;   // egyszer töltjük be
+            if (imgCache.TryGetValue(path, out cached)) return cached;   
 
             using (var img = Image.FromFile(path))
             {
@@ -1280,7 +1263,7 @@ namespace TSZ_GYB_kokanylol
         }
     }
 
-    // Egyszerű, újrahasznosítható háttérkártya a modern felülethez.
+   
     public class RoundedPanel : Panel
     {
         public int CornerRadius { get; set; } = 12;
@@ -1384,7 +1367,7 @@ namespace TSZ_GYB_kokanylol
             return map;
         }
 
-        // wiki jelölések eltávolítása ({{adaptive|80}}, [[health]] ...)
+        // wiki jelölések eltávolítása 
         private static string Clean(string s)
         {
             s = Regex.Replace(s, @"\{\{adaptive\|([^}]*)\}\}", "$1 adaptive");
@@ -1402,7 +1385,7 @@ namespace TSZ_GYB_kokanylol
             public Def(string key, string label, string suffix) { Key = key; Label = label; Suffix = suffix; }
         }
 
-        // a megjelenítés sorrendje
+        
         private static readonly Def[] Defs =
         {
             new Def("hp", "Health", ""),
@@ -1463,7 +1446,7 @@ namespace TSZ_GYB_kokanylol
             return parts.Count == 0 ? "-" : string.Join(sep, parts);
         }
 
-        // több item statjainak összege
+        
         public static Dictionary<string, double> Sum(IEnumerable<Item> items)
         {
             var total = new Dictionary<string, double>();
@@ -1483,8 +1466,7 @@ namespace TSZ_GYB_kokanylol
 
     public static class ImageTools
     {
-        // A kép szélével összefüggő sötét (fekete) hátteret átlátszóvá teszi, majd a képet a
-        // látható tartalomra vágja. A nagy képeket előbb ~128 px-esre kicsinyíti.
+        //kép méretezés meg sotitetes
         public static Bitmap TrimDarkBackground(Image src, int darkLimit)
         {
             int w = src.Width, h = src.Height;
@@ -1508,7 +1490,7 @@ namespace TSZ_GYB_kokanylol
                     dark[y * w + x] = c.A < 20 || (c.R + c.G + c.B) / 3 < darkLimit;
                 }
 
-            // kitöltés a széltől befelé: csak a szélhez kapcsolódó sötét terület a "háttér"
+            
             bool[] bg = new bool[w * h];
             var stack = new Stack<int>();
             Action<int, int> push = (x, y) =>
@@ -1546,7 +1528,7 @@ namespace TSZ_GYB_kokanylol
                         if (y > maxY) maxY = y;
                     }
                 }
-            if (maxX < minX) return bmp;   // csupa sötét kép: nincs mit vágni
+            if (maxX < minX) return bmp;   // ilyenkor nincs dolog
 
             return bmp.Clone(new Rectangle(minX, minY, maxX - minX + 1, maxY - minY + 1), PixelFormat.Format32bppArgb);
         }
