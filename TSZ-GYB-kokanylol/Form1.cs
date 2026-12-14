@@ -23,7 +23,7 @@ namespace TSZ_GYB_kokanylol
         private readonly string[] playernames = new string[]
         {
             "Gáspár ork",
-            "Shadowraper",
+            "666BartaGörcs666",
             "Trükkös török",
             "laciclaci",
             "Bucka 3",
@@ -31,7 +31,7 @@ namespace TSZ_GYB_kokanylol
             "Balástyai rém",
             "Copper DIH Owl",
             "Görcs",
-            "Derem Watkins Junior"
+            "Dürüm Watkins Junior"
         };
 
         private static readonly Random rnd = new Random();
